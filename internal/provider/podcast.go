@@ -22,6 +22,16 @@ type Podcast struct{}
 
 func (Podcast) Kind() string { return KindPodcast }
 
+func (Podcast) Label() string { return "Podcast" }
+
+func (Podcast) Parts() []string { return []string{"audio", "metadata"} }
+
+func (Podcast) UsesSelector() bool { return false }
+
+func (Podcast) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkFeed(ctx, rawURL)
+}
+
 func (Podcast) Run(ctx context.Context, req Request) (Summary, error) {
 	client := mediaClient
 	var body []byte

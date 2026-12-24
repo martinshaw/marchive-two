@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,112 @@ import (
 type YouTube struct{}
 
 func (YouTube) Kind() string { return KindYouTube }
+
+func (YouTube) Label() string { return "YouTube video" }
+
+func (YouTube) Parts() []string {
+	return []string{"metadata", "subtitles", "video", "audio", "comments", "screenshot"}
+}
+
+func (YouTube) UsesSelector() bool { return false }
+
+func (YouTube) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkYouTube(ctx, rawURL)
+}
+
+func (YouTube) ApplyOptions(out *Capture, stored Capture) {
+	if out == nil {
+		return
+	}
+	quality, _ := canonicalQuality(stored.VideoQuality)
+	audio, _ := canonicalAudio(stored.AudioFormat)
+	comments, _ := canonicalComments(stored.CommentLimit)
+	if quality == "" {
+		quality = "high"
+	}
+	if audio == "" {
+		audio = "best"
+	}
+	if comments == "" {
+		comments = "all"
+	}
+	out.VideoQuality = quality
+	out.AudioFormat = audio
+	out.CommentLimit = comments
+}
+
+func (YouTube) NormalizeOptions(stored Capture) (quality, audio, comments string, err error) {
+	quality, err = canonicalQuality(stored.VideoQuality)
+	if err != nil {
+		return "", "", "", err
+	}
+	audio, err = canonicalAudio(stored.AudioFormat)
+	if err != nil {
+		return "", "", "", err
+	}
+	comments, err = canonicalComments(stored.CommentLimit)
+	return quality, audio, comments, err
+}
+
+func (YouTube) EncodeOptions(base, quality, audio, comments string) (string, error) {
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(base), &doc); err != nil {
+		return "", err
+	}
+	if quality != "" && quality != "high" {
+		doc["videoQuality"] = quality
+	}
+	if audio != "" && audio != "best" {
+		doc["audioFormat"] = audio
+	}
+	if comments != "" && comments != "all" {
+		doc["commentLimit"] = comments
+	}
+	if len(doc) == 1 {
+		if on, ok := doc["all"].(bool); ok && on {
+			return `{"all":true}`, nil
+		}
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}
+
+func canonicalQuality(raw string) (string, error) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "", "high":
+		return "high", nil
+	case "low", "mid":
+		return strings.TrimSpace(strings.ToLower(raw)), nil
+	default:
+		return "", errors.New("choose a low, medium, or high video")
+	}
+}
+
+func canonicalAudio(raw string) (string, error) {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case "", "best":
+		return "best", nil
+	case "m4a", "opus":
+		return strings.TrimSpace(strings.ToLower(raw)), nil
+	default:
+		return "", errors.New("choose best, m4a, or opus audio")
+	}
+}
+
+func canonicalComments(raw string) (string, error) {
+	raw = strings.TrimSpace(strings.ToLower(raw))
+	if raw == "" || raw == "all" {
+		return "all", nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > 100000 {
+		return "", errors.New("choose all comments, or a number from 1 to 100000")
+	}
+	return strconv.Itoa(n), nil
+}
 
 func (YouTube) Run(ctx context.Context, req Request) (Summary, error) {
 	id, err := youtubeID(req.Source.URL)

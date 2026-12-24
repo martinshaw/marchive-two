@@ -22,6 +22,21 @@ type XTrending struct{}
 
 func (XTrending) Kind() string { return KindTrending }
 
+func (XTrending) Label() string { return "X trending" }
+
+func (XTrending) Parts() []string {
+	return []string{"text", "metadata", "words", "media"}
+}
+
+func (XTrending) UsesSelector() bool { return false }
+
+func (XTrending) Check(ctx context.Context, rawURL string) (string, error) {
+	if !trendingHost(rawURL) {
+		return "", errNotX
+	}
+	return "X trending", nil
+}
+
 func (XTrending) Run(ctx context.Context, req Request) (Summary, error) {
 	if err := requireFetch(req.Fetch); err != nil {
 		return Summary{}, err

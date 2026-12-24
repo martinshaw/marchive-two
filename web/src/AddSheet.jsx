@@ -1,58 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { send } from "./api.js";
 import { intervalSeconds } from "./format.js";
+import { isPresetURL, isSearchKind, kindById, kindPages, KINDS, searchAddress } from "./kinds.js";
 import { CaptureFields } from "./Sheets.jsx";
 import { Icon } from "./sprite.jsx";
 import { YtDlpStep } from "./YtDlpAlert.jsx";
-
-const X_PAGES = [
-  { id: "trending", label: "Global Trending", url: "https://x.com/explore/tabs/trending" },
-  { id: "explore", label: "Explore", url: "https://x.com/explore" },
-  { id: "news", label: "News", url: "https://x.com/explore/tabs/news" },
-  { id: "sports", label: "Sports", url: "https://x.com/explore/tabs/sports" },
-  { id: "entertainment", label: "Entertainment", url: "https://x.com/explore/tabs/entertainment" },
-  { id: "us", label: "United States", url: "https://x.com/explore/tabs/trending" },
-  { id: "uk", label: "United Kingdom", url: "https://x.com/explore/tabs/trending" },
-  { id: "ca", label: "Canada", url: "https://x.com/explore/tabs/trending" },
-  { id: "au", label: "Australia", url: "https://x.com/explore/tabs/trending" },
-  { id: "ie", label: "Ireland", url: "https://x.com/explore/tabs/trending" },
-  { id: "in", label: "India", url: "https://x.com/explore/tabs/trending" },
-  { id: "de", label: "Germany", url: "https://x.com/explore/tabs/trending" },
-  { id: "fr", label: "France", url: "https://x.com/explore/tabs/trending" },
-  { id: "jp", label: "Japan", url: "https://x.com/explore/tabs/trending" },
-  { id: "br", label: "Brazil", url: "https://x.com/explore/tabs/trending" },
-  { id: "custom", label: "Custom address", url: "" },
-];
-
-const HN_PAGES = [
-  { id: "newest", label: "Newest", url: "https://news.ycombinator.com/newest" },
-  { id: "front", label: "Front page", url: "https://news.ycombinator.com/news" },
-  { id: "best", label: "Best", url: "https://news.ycombinator.com/best" },
-  { id: "ask", label: "Ask", url: "https://news.ycombinator.com/ask" },
-  { id: "show", label: "Show", url: "https://news.ycombinator.com/show" },
-  { id: "jobs", label: "Jobs", url: "https://news.ycombinator.com/jobs" },
-  { id: "custom", label: "Custom address", url: "" },
-];
-
-function searchAddress(provider, query) {
-  const value = query.trim();
-  if (!value) return "";
-  if (/^https?:\/\//i.test(value)) return value;
-  const q = encodeURIComponent(value);
-  if (provider === "google_search") return `https://www.google.com/search?q=${q}&hl=en`;
-  if (provider === "ddg_search") return `https://duckduckgo.com/?q=${q}`;
-  return "";
-}
-
-function isSearchKind(provider) {
-  return provider === "google_search" || provider === "ddg_search";
-}
-
-function pagesFor(provider) {
-  if (provider === "x_trending") return X_PAGES;
-  if (provider === "hn_entry") return HN_PAGES;
-  return null;
-}
 
 function pageById(pages, id) {
   return (pages || []).find((page) => page.id === id) || (pages || [])[0] || { id: "", label: "", url: "" };
@@ -63,23 +15,11 @@ function pageForURL(pages, url) {
   return found ? found.id : "custom";
 }
 
-function isPresetURL(url) {
-  const value = url.trim();
-  if (!value) return false;
-  return X_PAGES.some((page) => page.url === value) || HN_PAGES.some((page) => page.url === value);
+function previousTitle(form) {
+  const pages = kindPages(form.provider);
+  if (pages) return pageById(pages, form.page).label;
+  return kindById(form.provider)?.defaultName || "";
 }
-
-const KINDS = [
-  { id: "webpage", title: "Webpage", icon: "#i-globe", tone: "tone-web", text: "A page Chrome can open, saved as HTML, text, and a screenshot." },
-  { id: "article_index", title: "Articles", icon: "#i-news", tone: "tone-news", text: "A page of links. Each new article is saved on its own." },
-  { id: "podcast", title: "Podcast", icon: "#i-podcast", tone: "tone-podcast", text: "An RSS or Atom feed. New episodes are saved with their audio." },
-  { id: "text_extract", title: "Text", icon: "#i-text", tone: "tone-text", text: "The readable text and details from a page, without a full snapshot." },
-  { id: "x_trending", title: "X / Twitter Trending", icon: "#i-trend", tone: "tone-x", text: "Trending posts on X. Each new post is saved with its text, author, hashtags, words, and any images, audio, or video. Sign in with Chrome first." },
-  { id: "hn_entry", title: "Hacker News entry", icon: "#i-hn", tone: "tone-hn", text: "New stories from Hacker News. Each one keeps its comments, details, word index, and a screenshot when the story links to a site." },
-  { id: "google_search", title: "Google search", icon: "#i-google", tone: "tone-google", text: "Organic results from a Google search. Each new result keeps its title, address, snippet, details, word index, and screenshots of the results page and the linked page." },
-  { id: "ddg_search", title: "DuckDuckGo", icon: "#i-ddg", tone: "tone-ddg", text: "Organic results from a DuckDuckGo search, saved the same way as Google results." },
-  { id: "youtube_video", title: "YouTube video", icon: "#i-youtube", tone: "tone-youtube", text: "One YouTube video. Saves the description, subtitles, a video file, an audio file, and comments. Chrome takes the watch-page picture and signed-in cookies." },
-];
 
 function blank(folder) {
   return { name: "", url: "", search: "", page: "trending", provider: "", selector: "", every: "1", unit: "hours", maxNew: "20", folder: folder || "", capture: '{"all":true}', enabled: true };
@@ -119,7 +59,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
 
   const url = form.url.trim();
   const checkedKey = useRef("");
-  const picks = pagesFor(form.provider);
+  const picks = kindPages(form.provider);
   const searching = isSearchKind(form.provider);
   const pageLabel = picks && form.page !== "custom" ? pageById(picks, form.page).label : "";
   useEffect(() => {
@@ -173,21 +113,27 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
   function chooseKind(id) {
     setForm((current) => {
       const next = { ...current, provider: id, capture: '{"all":true}' };
-      const pages = pagesFor(id);
-      const previous = pagesFor(current.provider);
+      const chosenKind = kindById(id);
+      const pages = kindPages(id);
+      const previousLabel = previousTitle(current);
       const preset = isPresetURL(current.url);
       if (pages) {
         if (!current.url.trim() || preset) {
           const page = pages[0];
           next.url = page.url;
           next.page = page.id;
-          const previousLabel = previous ? pageById(previous, current.page).label : "";
           if (!current.name.trim() || current.name.trim() === previousLabel) next.name = page.label;
         } else {
           next.page = pageForURL(pages, current.url);
         }
+      } else if (chosenKind?.defaultURL) {
+        if (!current.url.trim() || preset) {
+          next.url = chosenKind.defaultURL;
+          if (!current.name.trim() || current.name.trim() === previousLabel || current.name.trim() === chosenKind.defaultName) next.name = chosenKind.defaultName || current.name;
+        }
       } else if (preset) {
         next.url = "";
+        if (current.name.trim() === previousLabel) next.name = "";
       }
       if (isSearchKind(id)) {
         const typed = current.search.trim();
@@ -198,7 +144,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
   }
   function choosePage(id) {
     setForm((current) => {
-      const pages = pagesFor(current.provider) || [];
+      const pages = kindPages(current.provider) || [];
       const page = pageById(pages, id);
       const previous = pageById(pages, current.page);
       const next = { ...current, page: page.id };
@@ -215,8 +161,8 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
   const once = form.unit === "once";
   const everyOk = once || (Number.isFinite(seconds) && seconds >= 30);
   const addressOk = check.state === "ok" && check.url === url && check.provider === form.provider;
-  const youtube = form.provider === "youtube_video";
-  const needsTool = youtube && !toolReady;
+  const chosenKind = kindById(form.provider);
+  const needsTool = !!chosenKind?.needsTool && !toolReady;
   const canAdd = addressOk && everyOk && form.folder.trim() && Number(form.maxNew) >= 0 && !needsTool;
 
   return (
@@ -238,7 +184,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
           name: form.name,
           url: form.url,
           provider: form.provider,
-          linkSelector: form.provider === "article_index" ? form.selector : "",
+          linkSelector: chosenKind?.selector ? form.selector : "",
           capture: form.capture,
           intervalSeconds: seconds,
           downloadLocation: form.folder,
@@ -310,7 +256,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
                 onChange={(event) => setSearch(event.target.value)}
                 onBlur={() => { flush.current = true; setTick((n) => n + 1); }}
               />
-              {check.message ? <span className={check.state === "bad" ? "hint is-bad" : "hint"}>{check.message}</span> : <span className="hint">Each check saves new results. A result keeps its title, address, snippet, details, and word index, plus a screenshot of the results page and of the linked page.</span>}
+              {check.message ? <span className={check.state === "bad" ? "hint is-bad" : "hint"}>{check.message}</span> : <span className="hint">{chosenKind?.searchHint || ""}</span>}
             </label>
           ) : null}
           {picks ? (
@@ -318,9 +264,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
               <select aria-label="Page" value={form.page} onChange={(event) => choosePage(event.target.value)}>
                 {picks.map((page) => <option key={page.id} value={page.id}>{page.label}</option>)}
               </select>
-              <span className="hint">{form.provider === "hn_entry"
-                ? "Each check saves new stories from this list. A story with a link also gets a screenshot of that site. Ask and Show posts keep their text and comments."
-                : "News, Sports, and Entertainment list topics. Marchive opens a few of those pages and saves the posts. A country opens the trending page and uses the place saved in the Marchive Chrome profile."}</span>
+              <span className="hint">{chosenKind?.pageHint || ""}</span>
               {form.page !== "custom" && check.message ? <span className={check.state === "bad" ? "hint is-bad" : "hint"}>{check.message}</span> : null}
             </label>
           ) : null}
@@ -328,16 +272,16 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
           <label>URL
             <input
               required
-              placeholder={form.provider === "youtube_video" ? "https://www.youtube.com/watch?v=" : "https://example.com"}
+              placeholder={chosenKind?.placeholder || "https://example.com"}
               value={form.url}
               aria-invalid={check.state === "bad"}
               onChange={(event) => set("url", event.target.value)}
               onBlur={() => { flush.current = true; setTick((n) => n + 1); }}
             />
-            {check.message ? <span className={check.state === "bad" ? "hint is-bad" : "hint"}>{check.message}</span> : <span className="hint">{form.provider === "youtube_video" ? "A watch, shorts, or youtu.be address. yt-dlp saves the files. Chrome saves the watch page and any cookies from the Marchive profile." : "Checked against the kind you chose."}</span>}
+            {check.message ? <span className={check.state === "bad" ? "hint is-bad" : "hint"}>{check.message}</span> : <span className="hint">{chosenKind?.addressHint || "Checked against the kind you chose."}</span>}
           </label>
           )}
-          <label hidden={form.provider !== "article_index"}>Article link selector
+          <label hidden={!chosenKind?.selector}>Article link selector
             <input value={form.selector} placeholder="main a" onChange={(event) => set("selector", event.target.value)} />
             <span className="hint">CSS selector for links on an index page. Leave empty to guess.</span>
           </label>
@@ -370,7 +314,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
         </div>
       )}
       <footer className="sheet-foot">
-        {step !== "kind" ? <button type="button" onClick={() => setStep(step === "details" && youtube && !ytDlpReady ? "tool" : "kind")}>Back</button> : null}
+        {step !== "kind" ? <button type="button" onClick={() => setStep(step === "details" && chosenKind?.needsTool && !ytDlpReady ? "tool" : "kind")}>Back</button> : null}
         <span className="sheet-spacer" />
         <button type="button" onClick={onClose}>Cancel</button>
         {step === "details"

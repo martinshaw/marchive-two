@@ -3,6 +3,7 @@ import { getState, send } from "./api.js";
 import { CapturePane } from "./CapturePane.jsx";
 import { CellTip } from "./CellTip.jsx";
 import { ChromeAlert } from "./ChromeAlert.jsx";
+import { ChromeOutdated } from "./ChromeOutdated.jsx";
 import { YtDlpAlert } from "./YtDlpAlert.jsx";
 import { ChromeBusyDialog, MenuBar, Sidebar, Toolbar } from "./chrome.jsx";
 import { bindCommands } from "./commands.js";
@@ -48,6 +49,7 @@ export function App() {
   const [editVersion, setEditVersion] = useState(0);
   const editRow = useRef(null);
   const [chromeOpen, setChromeOpen] = useState(false);
+  const [chromeOld, setChromeOld] = useState(null);
   const [chromeHold, setChromeHold] = useState(false);
   const [chromeDetail, setChromeDetail] = useState("");
   const [ytDlpOpen, setYtDlpOpen] = useState(false);
@@ -116,6 +118,19 @@ export function App() {
 
   useEffect(() => {
     if (library && !library.chromePath && sessionStorage.getItem("marchive-chrome-later") !== "1") setChromeOpen(true);
+  }, [library?.chromePath]);
+
+  useEffect(() => {
+    if (!library?.chromePath) return undefined;
+    let stop = false;
+    fetch("/api/chrome", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((data) => {
+      if (stop || !data?.outdated || !data.version) return;
+      try {
+        if (localStorage.getItem("marchive-chrome-outdated") === data.version) return;
+      } catch { /* Show the warning when storage is unavailable. */ }
+      setChromeOld({ version: data.version, latest: data.latest || "" });
+    }).catch(() => {});
+    return () => { stop = true; };
   }, [library?.chromePath]);
 
   const schedules = useMemo(() => scheduleRows(library), [library]);
@@ -349,6 +364,14 @@ export function App() {
         event.preventDefault();
         return;
       }
+      if (chromeOld) {
+        if (event.key === "Escape") {
+          try { localStorage.setItem("marchive-chrome-outdated", chromeOld.version); } catch { /* The dialog can still close. */ }
+          setChromeOld(null);
+        }
+        event.preventDefault();
+        return;
+      }
       if (chromeHold) {
         if (event.key === "Escape") setChromeHold(false);
         event.preventDefault();
@@ -575,6 +598,17 @@ export function App() {
           setChromeOpen(false);
         }}
         onStatus={setChromeDetail}
+      />
+      <ChromeOutdated
+        open={!!chromeOld && !chromeOpen}
+        version={chromeOld?.version || ""}
+        latest={chromeOld?.latest || ""}
+        onClose={() => {
+          if (chromeOld?.version) {
+            try { localStorage.setItem("marchive-chrome-outdated", chromeOld.version); } catch { /* The dialog can still close. */ }
+          }
+          setChromeOld(null);
+        }}
       />
       <YtDlpAlert
         open={ytDlpOpen}

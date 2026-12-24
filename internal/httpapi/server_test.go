@@ -21,6 +21,14 @@ type okProvider struct{}
 
 func (okProvider) Kind() string { return provider.KindWebpage }
 
+func (okProvider) Label() string { return "Webpage" }
+
+func (okProvider) Parts() []string { return []string{"html", "text"} }
+
+func (okProvider) UsesSelector() bool { return false }
+
+func (okProvider) Check(context.Context, string) (string, error) { return "page", nil }
+
 func (okProvider) Run(context.Context, provider.Request) (provider.Summary, error) {
 	return provider.Summary{Note: "captured"}, nil
 }

@@ -21,6 +21,18 @@ type GoogleSearch struct{}
 
 func (GoogleSearch) Kind() string { return KindGoogle }
 
+func (GoogleSearch) Label() string { return "Google search" }
+
+func (GoogleSearch) Parts() []string {
+	return []string{"text", "screenshot", "metadata", "words"}
+}
+
+func (GoogleSearch) UsesSelector() bool { return false }
+
+func (GoogleSearch) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkGoogle(rawURL)
+}
+
 func (GoogleSearch) Run(ctx context.Context, req Request) (Summary, error) {
 	return runSearch(ctx, req, KindGoogle)
 }
@@ -29,6 +41,18 @@ func (GoogleSearch) Run(ctx context.Context, req Request) (Summary, error) {
 type DuckDuckGo struct{}
 
 func (DuckDuckGo) Kind() string { return KindDDG }
+
+func (DuckDuckGo) Label() string { return "DuckDuckGo" }
+
+func (DuckDuckGo) Parts() []string {
+	return []string{"text", "screenshot", "metadata", "words"}
+}
+
+func (DuckDuckGo) UsesSelector() bool { return false }
+
+func (DuckDuckGo) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkDuckDuckGo(rawURL)
+}
 
 func (DuckDuckGo) Run(ctx context.Context, req Request) (Summary, error) {
 	return runSearch(ctx, req, KindDDG)

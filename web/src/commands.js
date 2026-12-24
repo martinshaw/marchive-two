@@ -1,5 +1,6 @@
 import { send } from "./api.js";
 import { everyParts, intervalSeconds } from "./format.js";
+import { kindById } from "./kinds.js";
 
 export function bindCommands({
   view, library, reload, showView,
@@ -153,7 +154,7 @@ export function bindCommands({
       enabled: form.enabled,
       capture: form.capture,
     };
-    if (form.kind === "article_index") body.linkSelector = form.selector;
+    if (kindById(form.kind)?.selector) body.linkSelector = form.selector;
     act(() => send("PATCH", `/api/schedules/${form.id}`, body));
   }
 
