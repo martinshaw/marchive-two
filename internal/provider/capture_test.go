@@ -28,7 +28,7 @@ func TestResolveEmptyKeepsEverything(t *testing.T) {
 		t.Fatalf("duckduckgo default = %+v", ddg)
 	}
 	disk := Resolve(KindDiskPrices, "")
-	if !disk.Text || !disk.Metadata || !disk.Words || disk.HTML || disk.Screenshot {
+	if !disk.Text || !disk.Metadata || disk.Words || disk.HTML || disk.Screenshot {
 		t.Fatalf("disk prices default = %+v", disk)
 	}
 }

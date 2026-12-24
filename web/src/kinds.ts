@@ -213,7 +213,6 @@ export const KINDS: Kind[] = [
     addressHint: "A Diskprices address. Marchive reads the listings with a plain request and records the grouped averages.",
     parts: [
       { key: "text", label: "Grouped prices" },
-      { key: "words", label: "Word index" },
       { key: "metadata", label: "Group averages, means, and ranges" },
     ],
   },

@@ -142,6 +142,9 @@ func TestDiskPricesSavesSnapshotAndSkipsUnchanged(t *testing.T) {
 	if err != nil || !strings.Contains(string(meta), `"mean": 30`) || !strings.Contains(string(meta), `"label": "New Optical"`) {
 		t.Fatalf("metadata %s %v", meta, err)
 	}
+	if _, err := os.Stat(filepath.Join(item.DownloadLocation, "words.json")); !os.IsNotExist(err) {
+		t.Fatalf("disk prices should not write words.json: %v", err)
+	}
 	again, err := DiskPrices{}.Run(context.Background(), req)
 	if err != nil {
 		t.Fatal(err)
