@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { fileLabel, itemKindLabel, shortWhen } from "./format.js";
 import { TweetText } from "./TweetText.jsx";
+import type { ID, ItemFile, ItemMessage, MessageState } from "./types.js";
 
-export function useMessage(itemId, revision) {
-  const [data, setData] = useState(null);
+export function useMessage(itemId: ID | null | undefined, revision: string): MessageState {
+  const [data, setData] = useState<ItemMessage | null>(null);
   const [fileName, setFileName] = useState("");
   const [note, setNote] = useState("");
 
@@ -20,7 +21,7 @@ export function useMessage(itemId, revision) {
     fetch(`/api/items/${itemId}/files`, { cache: "no-store", headers: { Accept: "application/json" } })
       .then((response) => {
         if (!response.ok) throw new Error("missing");
-        return response.json();
+        return response.json() as Promise<ItemMessage>;
       })
       .then((next) => {
         if (cancel) return;
@@ -43,7 +44,11 @@ export function useMessage(itemId, revision) {
   return { data, fileName, setFileName, note };
 }
 
-export function Message({ host, message, titleFallback }) {
+export function Message({ host, message, titleFallback }: {
+  host: string;
+  message: MessageState;
+  titleFallback: string;
+}) {
   const { data, fileName, setFileName, note } = message;
   const file = (data?.files || []).find((item) => item.name === fileName);
   let title = titleFallback;
@@ -80,7 +85,12 @@ export function Message({ host, message, titleFallback }) {
   );
 }
 
-function MessageBody({ host, data, file, note }) {
+function MessageBody({ host, data, file, note }: {
+  host: string;
+  data: ItemMessage | null;
+  file: ItemFile | undefined;
+  note: string;
+}) {
   const [text, setText] = useState("");
   const loadedFor = useRef("");
   const fileKey = data && file ? `${data.id}:${file.name}` : "";

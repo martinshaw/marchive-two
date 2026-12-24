@@ -1,7 +1,19 @@
+import type { Dispatch, SetStateAction } from "react";
 import { Cloud, WordChart } from "./Words.jsx";
 import { WordToggles } from "./CapturePane.jsx";
+import type { CloudState } from "./types.js";
 
-export function WordsPane({ view, timeline, query, focus, setFocus, hideCommon, hideURL, toggleCommon, toggleURL }) {
+export function WordsPane({ view, timeline, query, focus, setFocus, hideCommon, hideURL, toggleCommon, toggleURL }: {
+  view: string;
+  timeline: CloudState;
+  query: string;
+  focus: string;
+  setFocus: Dispatch<SetStateAction<string>>;
+  hideCommon: boolean;
+  hideURL: boolean;
+  toggleCommon: (checked: boolean) => void;
+  toggleURL: (checked: boolean) => void;
+}) {
   return (
     <section className={view === "words" ? "pane is-on" : "pane"}>
       <div className="words-layout">

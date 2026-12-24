@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
+import type { ChromeSnapshot } from "./types.js";
 
-function mb(n) {
+function mb(n: number | undefined) {
   if (!n || n < 0) return "0 MB";
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ChromeAlert({ open, onClose, onStatus }) {
-  const [data, setData] = useState({
+export function ChromeAlert({ open, onClose, onStatus }: {
+  open: boolean;
+  onClose: () => void;
+  onStatus: (text: string) => void;
+}) {
+  const [data, setData] = useState<ChromeSnapshot>({
     phase: "idle",
     message: "Webpage, article, and text captures use Google Chrome. Marchive can download the current stable version and install it.",
   });
@@ -19,7 +24,7 @@ export function ChromeAlert({ open, onClose, onStatus }) {
       try {
         const response = await fetch("/api/chrome", { cache: "no-store" });
         if (!response.ok || stop) return;
-        const next = await response.json();
+        const next = await response.json() as ChromeSnapshot;
         if (stop) return;
         setData(next);
         const phase = next.phase || "idle";
@@ -41,7 +46,7 @@ export function ChromeAlert({ open, onClose, onStatus }) {
   if (!open) return null;
   const phase = data.phase || "idle";
   const working = phase === "downloading" || phase === "installing";
-  const known = data.total > 0 && phase === "downloading";
+  const known = (data.total as number) > 0 && phase === "downloading";
   const busy = phase === "installing" || (working && !known);
   const title = phase === "done" ? "Google Chrome is installed"
     : phase === "failed" ? "Google Chrome could not be installed"
@@ -51,9 +56,9 @@ export function ChromeAlert({ open, onClose, onStatus }) {
   let bar = "0%";
   if (busy) bar = "";
   else if (phase === "done") bar = "100%";
-  else if (data.total > 0) bar = `${Math.max(0, Math.min(100, (data.received / data.total) * 100))}%`;
+  else if ((data.total as number) > 0) bar = `${Math.max(0, Math.min(100, ((data.received as number) / (data.total as number)) * 100))}%`;
   let label = "";
-  if (phase === "downloading" && data.total > 0) label = `Downloading… ${mb(data.received)} of ${mb(data.total)}`;
+  if (phase === "downloading" && (data.total as number) > 0) label = `Downloading… ${mb(data.received)} of ${mb(data.total)}`;
   else if (working) label = data.message || "";
   const okLabel = phase === "failed" ? "Try Again" : "OK";
 
@@ -61,11 +66,11 @@ export function ChromeAlert({ open, onClose, onStatus }) {
     setData({ phase: "downloading", received: 0, total: 0, message: "Downloading Google Chrome…" });
     const response = await fetch("/api/chrome/install", { method: "POST" });
     if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
+      const body = await response.json().catch(() => ({})) as { error?: string };
       setData({ phase: "failed", error: body.error || "Could not start the install." });
       return;
     }
-    setData(await response.json());
+    setData(await response.json() as ChromeSnapshot);
   }
 
   return (
@@ -87,7 +92,7 @@ export function ChromeAlert({ open, onClose, onStatus }) {
               onClick={async () => {
                 await fetch("/api/chrome/install/cancel", { method: "POST" });
                 const response = await fetch("/api/chrome", { cache: "no-store" });
-                if (response.ok) setData(await response.json());
+                if (response.ok) setData(await response.json() as ChromeSnapshot);
               }}
             >
               Cancel

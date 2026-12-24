@@ -1,13 +1,14 @@
 import { everyLabel, matchesQuery, providerLabel, stamp } from "./format.js";
 import { kindCounts } from "./kinds.js";
+import type { CaptureRun, Item, Library, Run, ScheduleRow } from "./types.js";
 
-export function sourceVisible(row, view, filter, query) {
+export function sourceVisible(row: ScheduleRow, view: string, filter: string, query: string): boolean {
   if (view !== "sources") return false;
   if (filter !== "all" && row.kind !== filter) return false;
   return matchesQuery(query, row.text);
 }
 
-export function runVisible(run, view, filter, query) {
+export function runVisible(run: CaptureRun, view: string, filter: string, query: string): boolean {
   if (view !== "captures") return false;
   if (filter && filter !== "all") {
     if (filter === "active") {
@@ -17,13 +18,13 @@ export function runVisible(run, view, filter, query) {
   return matchesQuery(query, run.text);
 }
 
-export function itemText(item) {
+export function itemText(item: Item): string {
   const title = item.title || "Untitled";
   return [item.status, title, item.kind, item.url, item.error].filter(Boolean).join(" ");
 }
 
-export function scheduleRows(library) {
-  const rows = [];
+export function scheduleRows(library: Library | null | undefined): ScheduleRow[] {
+  const rows: ScheduleRow[] = [];
   (library?.sources || []).forEach((source) => {
     (source.schedules || []).forEach((schedule) => {
       const name = source.name || "Untitled";
@@ -34,8 +35,8 @@ export function scheduleRows(library) {
   return rows;
 }
 
-export function captureRuns(library) {
-  return (library?.runs || []).map((run) => {
+export function captureRuns(library: Library | null | undefined): CaptureRun[] {
+  return (library?.runs || []).map((run: Run) => {
     const name = run.sourceName || `Source ${run.sourceId}`;
     const note = run.error || run.note || "";
     const text = [run.status, name, providerLabel(run.provider), stamp(run.createdAt), note, (run.items || []).length].join(" ");
@@ -43,8 +44,8 @@ export function captureRuns(library) {
   });
 }
 
-export function libraryCounts(schedules, runs) {
-  const next = { sources: 0, captures: 0, ...kindCounts(), active: 0, failed: 0, succeeded: 0 };
+export function libraryCounts(schedules: ScheduleRow[], runs: CaptureRun[]): Record<string, number> {
+  const next: Record<string, number> = { sources: 0, captures: 0, ...kindCounts(), active: 0, failed: 0, succeeded: 0 };
   schedules.forEach((row) => {
     next.sources += 1;
     if (next[row.kind] !== undefined) next[row.kind] += 1;

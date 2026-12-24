@@ -21,35 +21,42 @@ import { SourcesPane } from "./SourcesPane.jsx";
 import { Sprite } from "./sprite.jsx";
 import { useCloud } from "./Words.jsx";
 import { WordsPane } from "./WordsPane.jsx";
+import type {
+  CaptureRun, ChromeSnapshot, ContextMenuState, EditForm, ID, Item, Library, Marks, OrderRef, Picked, ScheduleRow, ReaderItem,
+} from "./types.js";
+
+function keep<T>(value: T | null | undefined | false): value is T {
+  return Boolean(value);
+}
 
 export function App() {
-  const [library, setLibrary] = useState(null);
+  const [library, setLibrary] = useState<Library | null>(null);
   const [view, setView] = useState("sources");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [scheduleIds, setScheduleIds] = useState([]);
-  const [runIds, setRunIds] = useState([]);
-  const [itemIds, setItemIds] = useState([]);
-  const [readerIds, setReaderIds] = useState([]);
-  const marks = useRef({
+  const [scheduleIds, setScheduleIds] = useState<ID[]>([]);
+  const [runIds, setRunIds] = useState<ID[]>([]);
+  const [itemIds, setItemIds] = useState<ID[]>([]);
+  const [readerIds, setReaderIds] = useState<ID[]>([]);
+  const marks = useRef<Marks>({
     sources: { anchor: null, lead: null },
     runs: { anchor: null, lead: null },
     items: { anchor: null, lead: null },
     reader: { anchor: null, lead: null },
   });
   const scope = useRef("sources");
-  const orderRef = useRef({ sources: [], runs: [], items: [] });
-  const picked = useRef({ sources: [], runs: [], items: [], reader: [] });
+  const orderRef = useRef<OrderRef>({ sources: [], runs: [], items: [] });
+  const picked = useRef<Picked>({ sources: [], runs: [], items: [], reader: [] });
   const [banner, setBanner] = useState("");
   const [offline, setOffline] = useState(false);
   const [menu, setMenu] = useState("");
-  const [context, setContext] = useState(null);
+  const [context, setContext] = useState<ContextMenuState | null>(null);
   const [sheet, setSheet] = useState("");
-  const [confirm, setConfirm] = useState(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
   const [editVersion, setEditVersion] = useState(0);
-  const editRow = useRef(null);
+  const editRow = useRef<EditForm | null>(null);
   const [chromeOpen, setChromeOpen] = useState(false);
-  const [chromeOld, setChromeOld] = useState(null);
+  const [chromeOld, setChromeOld] = useState<{ version: string; latest: string } | null>(null);
   const [chromeHold, setChromeHold] = useState(false);
   const [chromeDetail, setChromeDetail] = useState("");
   const [ytDlpOpen, setYtDlpOpen] = useState(false);
@@ -67,11 +74,11 @@ export function App() {
   const [readerRead, setReaderRead] = useState("all");
   const [readerSort, setReaderSort] = useState("newest");
   const [readerGroup, setReaderGroup] = useState("none");
-  const [readPending, setReadPending] = useState({});
-  const holdUnread = useRef(new Set());
+  const [readPending, setReadPending] = useState<Record<number, boolean>>({});
+  const holdUnread = useRef(new Set<ID>());
   const [compactCapture, setCompactCapture] = useState(() => window.matchMedia("(max-height: 1000px)").matches);
-  const confirmAction = useRef(null);
-  const readerList = useRef(null);
+  const confirmAction = useRef<((files: boolean) => void) | null>(null);
+  const readerList = useRef<HTMLDivElement | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -92,7 +99,7 @@ export function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("error")) setBanner(params.get("error"));
+    if (params.get("error")) setBanner(params.get("error")!);
     let stop = false;
     let timer = 0;
     async function tick() {
@@ -123,7 +130,7 @@ export function App() {
   useEffect(() => {
     if (!library?.chromePath) return undefined;
     let stop = false;
-    fetch("/api/chrome", { cache: "no-store" }).then((response) => response.ok ? response.json() : null).then((data) => {
+    fetch("/api/chrome", { cache: "no-store" }).then((response) => response.ok ? response.json() as Promise<ChromeSnapshot> : null).then((data) => {
       if (stop || !data?.outdated || !data.version) return;
       try {
         if (localStorage.getItem("marchive-chrome-outdated") === data.version) return;
@@ -136,10 +143,10 @@ export function App() {
   const schedules = useMemo(() => scheduleRows(library), [library]);
   const runs = useMemo(() => captureRuns(library), [library]);
 
-  const selectedSchedules = scheduleIds.map((id) => schedules.find((row) => row.schedule.id === id)).filter(Boolean);
-  const selectedRuns = runIds.map((id) => runs.find((run) => run.id === id)).filter(Boolean);
+  const selectedSchedules = scheduleIds.map((id) => schedules.find((row) => row.schedule.id === id)).filter(keep);
+  const selectedRuns = runIds.map((id) => runs.find((run) => run.id === id)).filter(keep);
   const oneRun = selectedRuns.length === 1 ? selectedRuns[0] : null;
-  const selectedItems = oneRun ? itemIds.map((id) => (oneRun.items || []).find((item) => item.id === id)).filter(Boolean) : [];
+  const selectedItems = oneRun ? itemIds.map((id) => (oneRun.items || []).find((item) => item.id === id)).filter(keep) : [];
   const oneItem = selectedItems.length === 1 ? selectedItems[0] : null;
   const oneReader = readerIds.length === 1 ? readerIds[0] : null;
   const itemRevision = (oneRun?.items || []).map((item) => `${item.id}:${item.status}:${item.updatedAt || ""}`).join("|");
@@ -246,26 +253,26 @@ export function App() {
   const itemCloud = useCloud(oneItem && !itemHold ? `/api/items/${oneItem.id}/words${wordQuery}` : "", !!oneItem && !itemHold, itemRevision);
   const timeline = useCloud(`/api/words${wordQuery}`, view === "words", wordsRevision);
 
-  function showView(nextView, nextFilter) {
+  function showView(nextView: string, nextFilter: string) {
     setMenu("");
     setView(nextView);
     setFilter(nextFilter ?? "");
   }
 
-  function liveSchedules() {
+  function liveSchedules(): ScheduleRow[] {
     if (view !== "sources") return [];
     return (picked.current.sources || [])
       .map((id) => schedules.find((row) => row.schedule.id === id))
-      .filter((row) => row && sourceVisible(row, view, filter, query));
+      .filter((row): row is ScheduleRow => !!row && sourceVisible(row, view, filter, query));
   }
 
-  function liveRuns() {
-    return (picked.current.runs || []).map((id) => runs.find((run) => run.id === id)).filter(Boolean);
+  function liveRuns(): CaptureRun[] {
+    return (picked.current.runs || []).map((id) => runs.find((run) => run.id === id)).filter(keep);
   }
 
-  function liveItems() {
+  function liveItems(): Item[] {
     const ids = view === "reader" ? picked.current.reader : picked.current.items;
-    const found = [];
+    const found: Item[] = [];
     (ids || []).forEach((id) => {
       for (const run of runs) {
         const item = (run.items || []).find((entry) => entry.id === id);
@@ -284,7 +291,7 @@ export function App() {
     editRow, confirmAction, liveSchedules, liveRuns, liveItems,
   });
 
-  const markItems = useCallback((ids, read) => {
+  const markItems = useCallback((ids: ID[] | null | undefined, read: boolean) => {
     const unique = [...new Set((ids || []).filter((id) => id))];
     if (!unique.length) return;
     unique.forEach((id) => {
@@ -329,7 +336,7 @@ export function App() {
     setScheduleIds, setRunIds, setItemIds, setReaderIds,
   });
 
-  function openReader(id) {
+  function openReader(id: ID) {
     setReaderSource("");
     setReaderKind("");
     setReaderRead("all");
@@ -347,18 +354,18 @@ export function App() {
     setQuery("");
   }
 
-  function isItemRead(item) {
+  function isItemRead(item: Item | ReaderItem | null | undefined) {
     if (!item) return false;
     if (Object.prototype.hasOwnProperty.call(readPending, item.id)) return !!readPending[item.id];
     return !!item.read;
   }
 
   useEffect(() => {
-    function shortcut(event, key) {
+    function shortcut(event: KeyboardEvent, key: string) {
       return event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === key;
     }
-    function onKey(event) {
-      const typing = event.target.closest("input, select, textarea");
+    function onKey(event: KeyboardEvent) {
+      const typing = (event.target as Element).closest("input, select, textarea");
       if (chromeOpen) {
         if (event.key === "Escape") setChromeOpen(false);
         event.preventDefault();
@@ -387,7 +394,7 @@ export function App() {
         return;
       }
       if (event.key === "Escape") {
-        if (event.target.id === "table-filter" && query) { setQuery(""); return; }
+        if ((event.target as HTMLElement).id === "table-filter" && query) { setQuery(""); return; }
         setMenu("");
         setSheet("");
         return;
@@ -424,19 +431,19 @@ export function App() {
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  function toggleCommon(checked) {
+  function toggleCommon(checked: boolean) {
     setHideCommon(checked);
     setFocus("");
     try { localStorage.setItem("marchive-hide-common", checked ? "1" : "0"); } catch { /* ignore */ }
   }
 
-  function toggleURL(checked) {
+  function toggleURL(checked: boolean) {
     setHideURL(checked);
     setFocus("");
     try { localStorage.setItem("marchive-hide-url", checked ? "1" : "0"); } catch { /* ignore */ }
   }
 
-  const openContext = useRef(() => {});
+  const openContext = useRef<(event: MouseEvent) => void>(() => {});
   openContext.current = (event) => {
     event.preventDefault();
     const items = buildMenu(event, {
@@ -463,7 +470,7 @@ export function App() {
   };
 
   useEffect(() => {
-    function onMenu(event) { openContext.current(event); }
+    function onMenu(event: MouseEvent) { openContext.current(event); }
     document.addEventListener("contextmenu", onMenu);
     return () => document.removeEventListener("contextmenu", onMenu);
   }, []);
@@ -479,7 +486,7 @@ export function App() {
       if (item) return item;
     }
     return null;
-  }).filter((item) => item?.downloadLocation);
+  }).filter((item): item is Item => !!item?.downloadLocation);
   const editOn = pickedSchedules.length === 1;
   const sourcesOn = pickedSchedules.length > 0;
   const removeOn = (inSources && sourcesOn) || (inCaptures && (selectedRuns.length > 0 || selectedItems.length > 0)) || (view === "reader" && readerIds.length > 0);

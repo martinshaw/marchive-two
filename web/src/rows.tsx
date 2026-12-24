@@ -1,16 +1,24 @@
 import { everyLabel, itemMeter, matchesQuery, providerLabel, runMeter, stamp, unix } from "./format.js";
 import { itemText } from "./library.js";
+import type { CaptureRun, GridRow, ID, Item, Meter, ScheduleRow } from "./types.js";
 
-export function Pill({ meter }) {
+export function Pill({ meter }: { meter: Meter }) {
   return (
-    <span className={`pill ${meter.status}${meter.busy ? " is-busy" : ""}`} style={{ "--progress": `${meter.percent}%` }} role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={meter.busy ? undefined : meter.percent} aria-label={meter.status}>
+    <span className={`pill ${meter.status}${meter.busy ? " is-busy" : ""}`} style={{ "--progress": `${meter.percent}%` }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meter.busy ? undefined : meter.percent} aria-label={meter.status}>
       <span className="pill-fill" />
       <span className="pill-label">{meter.status}</span>
     </span>
   );
 }
 
-export function sourceGridRows(schedules, view, filter, query, scheduleIds, sourceVisible) {
+export function sourceGridRows(
+  schedules: ScheduleRow[],
+  view: string,
+  filter: string,
+  query: string,
+  scheduleIds: ID[],
+  sourceVisible: (row: ScheduleRow, view: string, filter: string, query: string) => boolean,
+): GridRow[] {
   return schedules.map((row) => {
     const visible = sourceVisible(row, view, filter, query);
     return {
@@ -34,7 +42,15 @@ export function sourceGridRows(schedules, view, filter, query, scheduleIds, sour
   });
 }
 
-export function runGridRows(runs, view, filter, query, runIds, runVisible, folders) {
+export function runGridRows(
+  runs: CaptureRun[],
+  view: string,
+  filter: string,
+  query: string,
+  runIds: ID[],
+  runVisible: (run: CaptureRun, view: string, filter: string, query: string) => boolean,
+  folders: Map<ID, string>,
+): GridRow[] {
   return runs.map((run) => {
     const visible = runVisible(run, view, filter, query);
     return {
@@ -56,7 +72,7 @@ export function runGridRows(runs, view, filter, query, runIds, runVisible, folde
   });
 }
 
-export function itemGridRows(oneRun, query, itemIds) {
+export function itemGridRows(oneRun: CaptureRun | null, query: string, itemIds: ID[]): GridRow[] {
   return (oneRun?.items || []).map((item) => {
     const title = item.title || "Untitled";
     const text = itemText(item);
@@ -79,7 +95,7 @@ export function itemGridRows(oneRun, query, itemIds) {
   });
 }
 
-export function itemsEmptyText(runIds, oneRun, itemRows) {
+export function itemsEmptyText(runIds: ID[], oneRun: CaptureRun | null, itemRows: GridRow[]): string {
   const visibleItems = itemRows.filter((row) => row.visible);
   if (runIds.length > 1) return "Select a single capture for more details.";
   if (!oneRun) return "Select a capture to see its items.";

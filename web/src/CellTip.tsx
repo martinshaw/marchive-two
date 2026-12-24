@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
 export function CellTip() {
-  const [tip, setTip] = useState(null);
-  const ref = useRef(null);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     let timer = 0;
     function hide() {
       window.clearTimeout(timer);
       setTip(null);
     }
-    function over(event) {
-      const cell = event.target.closest?.("table.grid tbody td");
+    function over(event: MouseEvent) {
+      const cell = (event.target as Element | null)?.closest?.("table.grid tbody td");
       window.clearTimeout(timer);
       if (!cell) { setTip(null); return; }
       const x = event.clientX;
@@ -18,13 +18,13 @@ export function CellTip() {
       timer = window.setTimeout(() => {
         const nodes = [cell, ...cell.querySelectorAll(".primary, .sub, a, .fault, .pill")];
         const overflow = nodes.some((node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1);
-        const text = cell.innerText.replace(/\s+\n/g, "\n").trim();
+        const text = (cell as HTMLElement).innerText.replace(/\s+\n/g, "\n").trim();
         if (!overflow || !text) { setTip(null); return; }
         setTip({ text, x, y });
       }, 350);
     }
-    function out(event) {
-      if (event.target.closest?.("table.grid tbody td")) hide();
+    function out(event: MouseEvent) {
+      if ((event.target as Element | null)?.closest?.("table.grid tbody td")) hide();
     }
     document.addEventListener("mouseover", over);
     document.addEventListener("mouseout", out);

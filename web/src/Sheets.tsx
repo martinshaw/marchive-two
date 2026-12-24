@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { captureParts, encodeCapture, parseCapture } from "./format.js";
 import { kindById } from "./kinds.js";
+import type { CaptureOptions, CaptureStored, EditForm, ID, Library, SettingsBody } from "./types.js";
 
-function captureOptions(stored) {
+function captureOptions(stored: CaptureStored): CaptureOptions {
   return {
     videoQuality: stored.videoQuality || "high",
     audioFormat: stored.audioFormat || "best",
@@ -10,27 +11,32 @@ function captureOptions(stored) {
   };
 }
 
-export function CaptureFields({ kind, capture, onChange, legend = "Capture" }) {
+export function CaptureFields({ kind, capture, onChange, legend = "Capture" }: {
+  kind: string;
+  capture: string;
+  onChange: (capture: string) => void;
+  legend?: string;
+}) {
   const stored = parseCapture(capture);
   const parts = captureParts(kind);
   const all = !!stored.all || parts.every((part) => stored[part.key]);
   const options = captureOptions(stored);
   const youtube = kindById(kind)?.options === "youtube";
-  const partOn = (key) => all || !!stored[key];
-  function emit(nextAll, keys, nextOptions) {
+  const partOn = (key: string) => all || !!stored[key];
+  function emit(nextAll: boolean, keys: string[], nextOptions?: CaptureOptions) {
     onChange(encodeCapture(nextAll, keys, nextOptions || options));
   }
-  function setAll(checked) {
+  function setAll(checked: boolean) {
     emit(checked, parts.map((part) => part.key));
   }
-  function toggle(key, checked) {
-    const next = {};
-    parts.forEach((part) => { next[part.key] = stored.all || !!stored[part.key]; });
+  function toggle(key: string, checked: boolean) {
+    const next: Record<string, boolean> = {};
+    parts.forEach((part) => { next[part.key] = !!stored.all || !!stored[part.key]; });
     next[key] = checked;
     const keys = parts.map((part) => part.key).filter((part) => next[part]);
     emit(parts.every((part) => next[part.key]), keys);
   }
-  function setOption(key, value) {
+  function setOption(key: string, value: string) {
     const keys = parts.map((part) => part.key).filter((part) => partOn(part));
     emit(all, keys, { ...options, [key]: value });
   }
@@ -66,7 +72,7 @@ export function CaptureFields({ kind, capture, onChange, legend = "Capture" }) {
             </select>
           </label>
           <label>Comments
-            <select aria-label="How many comments" value={commentAll ? "all" : "count"} disabled={!partOn("comments")} onChange={(event) => setOption("commentLimit", event.target.value === "all" ? "all" : (options.commentLimit === "all" ? "100" : options.commentLimit))}>
+            <select aria-label="How many comments" value={commentAll ? "all" : "count"} disabled={!partOn("comments")} onChange={(event) => setOption("commentLimit", event.target.value === "all" ? "all" : (options.commentLimit === "all" ? "100" : options.commentLimit!))}>
               <option value="all">All</option>
               <option value="count">A number</option>
             </select>
@@ -82,13 +88,19 @@ export function CaptureFields({ kind, capture, onChange, legend = "Capture" }) {
   );
 }
 
-export function EditSheet({ open, row, onClose, onSave, onRemove }) {
-  const [form, setForm] = useState(null);
+export function EditSheet({ open, row, onClose, onSave, onRemove }: {
+  open: boolean;
+  row: EditForm | null;
+  onClose: () => void;
+  onSave: (form: EditForm) => void;
+  onRemove: () => void;
+}) {
+  const [form, setForm] = useState<EditForm | null>(null);
   useEffect(() => {
     if (open && row) setForm({ ...row });
   }, [open, row]);
   if (!open || !form) return null;
-  function set(key, value) { setForm((current) => ({ ...current, [key]: value })); }
+  function set(key: keyof EditForm, value: string | boolean) { setForm((current) => ({ ...current!, [key]: value })); }
   return (
     <form
       className="sheet"
@@ -130,7 +142,11 @@ export function EditSheet({ open, row, onClose, onSave, onRemove }) {
   );
 }
 
-export function AboutSheet({ open, version, onClose }) {
+export function AboutSheet({ open, version, onClose }: {
+  open: boolean;
+  version: string;
+  onClose: () => void;
+}) {
   if (!open) return null;
   return (
     <form className="sheet" onSubmit={(event) => { event.preventDefault(); onClose(); }}>
@@ -147,7 +163,12 @@ export function AboutSheet({ open, version, onClose }) {
   );
 }
 
-export function ConfirmSheet({ open, text, onClose, onYes }) {
+export function ConfirmSheet({ open, text, onClose, onYes }: {
+  open: boolean;
+  text: string | null;
+  onClose: () => void;
+  onYes: (files: boolean) => void;
+}) {
   const [files, setFiles] = useState(false);
   useEffect(() => {
     if (open) setFiles(false);
@@ -172,7 +193,11 @@ export function ConfirmSheet({ open, text, onClose, onYes }) {
   );
 }
 
-export function ResetSheet({ open, onClose, onYes }) {
+export function ResetSheet({ open, onClose, onYes }: {
+  open: boolean;
+  onClose: () => void;
+  onYes: () => void;
+}) {
   if (!open) return null;
   return (
     <form className="sheet confirm" onSubmit={(event) => event.preventDefault()}>
@@ -189,8 +214,26 @@ export function ResetSheet({ open, onClose, onYes }) {
   );
 }
 
-export function Settings({ library, onSave, onInstall, onYtDlp, onReset }) {
-  const [form, setForm] = useState(null);
+interface SettingsForm {
+  podcast: string | number;
+  itemTimeout: string;
+  captureTimeout: string;
+  itemTries: string;
+  captureTries: string;
+  mode: string;
+  port: string;
+  open: boolean;
+  restart: boolean;
+}
+
+export function Settings({ library, onSave, onInstall, onYtDlp, onReset }: {
+  library: Library;
+  onSave: (body: SettingsBody) => Promise<unknown>;
+  onInstall: () => void;
+  onYtDlp: () => void;
+  onReset: () => void;
+}) {
+  const [form, setForm] = useState<SettingsForm | null>(null);
   const [dirty, setDirty] = useState(false);
   useEffect(() => {
     if (!library || dirty) return;
@@ -207,9 +250,9 @@ export function Settings({ library, onSave, onInstall, onYtDlp, onReset }) {
     });
   }, [library, dirty]);
   if (!form) return null;
-  function set(key, value) {
+  function set(key: keyof SettingsForm, value: string | boolean) {
     setDirty(true);
-    setForm((current) => ({ ...current, [key]: value }));
+    setForm((current) => ({ ...current!, [key]: value }));
   }
   const fixed = form.mode === "fixed";
   return (

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CaptureRun, ContextMenuState, ID, Item, MenuItem, ReaderItem, ScheduleRow } from "./types.js";
 
-export async function writeClipboard(text) {
+export async function writeClipboard(text: unknown) {
   const value = text == null ? "" : String(text);
   if (!value) return;
   try {
@@ -18,26 +19,26 @@ export async function writeClipboard(text) {
   }
 }
 
-export async function readClipboard() {
+export async function readClipboard(): Promise<string | null> {
   try { return await navigator.clipboard.readText(); } catch { return null; }
 }
 
-export function editableField(node) {
-  const el = node?.closest?.("input, textarea");
+export function editableField(node: EventTarget | null) {
+  const el = (node as Element | null)?.closest?.("input, textarea") as HTMLInputElement | HTMLTextAreaElement | null;
   if (!el || el.disabled || el.readOnly) return null;
   const type = (el.getAttribute("type") || "text").toLowerCase();
   if (["button", "checkbox", "color", "file", "radio", "range", "reset", "submit"].includes(type)) return null;
   return el;
 }
 
-export function fieldRange(el) {
+export function fieldRange(el: HTMLInputElement | HTMLTextAreaElement) {
   const start = el.selectionStart;
   const end = el.selectionEnd;
   if (start == null || end == null) return { start: 0, end: 0, text: "", whole: true };
   return { start, end, text: el.value.slice(start, end), whole: false };
 }
 
-export function replaceField(el, start, end, insert) {
+export function replaceField(el: HTMLInputElement | HTMLTextAreaElement, start: number, end: number, insert: string) {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
   const next = el.value.slice(0, start) + insert + el.value.slice(end);
@@ -49,19 +50,19 @@ export function replaceField(el, start, end, insert) {
   el.focus();
 }
 
-function lines(values) {
+function lines(values: unknown[]) {
   return values.map((value) => String(value ?? "").trim()).filter(Boolean).join("\n");
 }
 
-function rowKey(node) {
-  const raw = node?.dataset?.key;
+function rowKey(node: Element): ID | string | null {
+  const raw = (node as HTMLElement)?.dataset?.key;
   if (raw == null || raw === "") return null;
   const id = Number(raw);
   return Number.isNaN(id) ? raw : id;
 }
 
-export function menuList(parts) {
-  const items = [];
+export function menuList(parts: Array<MenuItem | null | undefined | Array<MenuItem | null | undefined>>) {
+  const items: MenuItem[] = [];
   parts.flat().forEach((entry) => {
     if (!entry) return;
     if (entry.sep) {
@@ -75,7 +76,12 @@ export function menuList(parts) {
   return items;
 }
 
-function editGroup({ copy, paste, selectAll, cut }) {
+function editGroup({ copy, paste, selectAll, cut }: {
+  copy: (() => void) | null;
+  paste: (() => void) | null;
+  selectAll: (() => void) | null;
+  cut?: { disabled?: boolean; action: () => void } | null;
+}) {
   return [
     cut ? { label: "Cut", key: "⌘X", disabled: !!cut.disabled, action: cut.action } : null,
     { label: "Copy", key: "⌘C", disabled: !copy, action: copy || (() => {}) },
@@ -85,7 +91,7 @@ function editGroup({ copy, paste, selectAll, cut }) {
   ];
 }
 
-function linkItems(href) {
+function linkItems(href: string) {
   if (!href) return [];
   return [
     { label: "Open Link", action: () => window.open(href, "_blank", "noopener") },
@@ -94,8 +100,24 @@ function linkItems(href) {
   ];
 }
 
-export function buildMenu(event, api) {
-  const target = event.target;
+export interface MenuApi {
+  view: string;
+  doAction: (action: string) => void;
+  removeSelection: (kind: string) => void;
+  ensureRow: (kind: string, id: ID | string | null) => void;
+  setScope: (kind: string) => void;
+  selectAll: (kind?: string) => void;
+  liveSchedules: () => ScheduleRow[];
+  liveRuns: () => CaptureRun[];
+  liveItems: () => Item[];
+  openReader: (id: ID) => void;
+  markRead: (ids: ID[], read: boolean) => void;
+  isRead?: (item: Item | ReaderItem) => boolean;
+  selectionText: (kind: string) => string;
+}
+
+export function buildMenu(event: MouseEvent, api: MenuApi) {
+  const target = event.target as Element;
   if (target.closest?.(".context-menu")) return null;
   const field = editableField(target);
   if (field) {
@@ -122,10 +144,10 @@ export function buildMenu(event, api) {
     ]);
   }
 
-  const href = target.closest?.("a[href]")?.href || "";
+  const href = (target.closest?.("a[href]") as HTMLAnchorElement | null)?.href || "";
   const word = target.closest?.(".cloud-word, .words-legend button");
   if (word) {
-    const label = word.textContent.trim();
+    const label = word.textContent!.trim();
     return menuList([
       { label: "Copy Word", action: () => writeClipboard(label) },
       { sep: true },
@@ -192,12 +214,12 @@ export function buildMenu(event, api) {
 
   const article = target.closest?.("article.message");
   if (article) {
-    const title = article.querySelector(".message-title")?.innerText?.trim() || "";
-    const address = article.querySelector(".message-meta a")?.href || "";
+    const title = (article.querySelector(".message-title") as HTMLElement | null)?.innerText?.trim() || "";
+    const address = (article.querySelector(".message-meta a") as HTMLAnchorElement | null)?.href || "";
     const body = () => {
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && article.contains(sel.anchorNode)) return sel.toString();
-      return article.querySelector(".message-body")?.innerText?.trim() || title;
+      return (article.querySelector(".message-body") as HTMLElement | null)?.innerText?.trim() || title;
     };
     return menuList([
       linkItems(href || address),
@@ -207,13 +229,13 @@ export function buildMenu(event, api) {
       editGroup({
         copy: body() ? () => writeClipboard(body()) : null,
         paste: null,
-        selectAll: article.querySelector(".message-body") ? () => selectContents(article.querySelector(".message-body")) : null,
+        selectAll: article.querySelector(".message-body") ? () => selectContents(article.querySelector(".message-body")!) : null,
       }),
     ]);
   }
 
   if (target.closest?.(".words-chart")) {
-    const words = [...document.querySelectorAll(".words-legend button")].map((button) => button.textContent.trim()).filter(Boolean);
+    const words = [...document.querySelectorAll(".words-legend button")].map((button) => button.textContent!.trim()).filter(Boolean);
     const text = lines(words);
     return menuList([
       editGroup({ copy: text ? () => writeClipboard(text) : null, paste: null, selectAll: null }),
@@ -233,14 +255,14 @@ export function buildMenu(event, api) {
   ]);
 }
 
-function itemMenu(api, href, selected) {
+function itemMenu(api: MenuApi, href: string, selected: Item[]) {
   const titles = lines(selected.map((item) => item.title || "Untitled"));
   const urls = lines(selected.map((item) => item.url));
   const errors = lines(selected.map((item) => item.error));
   const one = selected.length === 1 ? selected[0] : null;
   return menuList([
     linkItems(href),
-    api.view === "captures" ? { label: "Open in Reader", disabled: !one, action: () => api.openReader(one.id) } : null,
+    api.view === "captures" ? { label: "Open in Reader", disabled: !one, action: () => api.openReader(one!.id) } : null,
     api.view === "reader" ? { label: "Mark as Read", disabled: !selected.some((item) => !api.isRead?.(item)), action: () => api.markRead(selected.map((item) => item.id), true) } : null,
     api.view === "reader" ? { label: "Mark as Unread", disabled: !selected.some((item) => api.isRead?.(item)), action: () => api.markRead(selected.map((item) => item.id), false) } : null,
     { label: "Show in Finder", key: "⌃O", disabled: !selected.some((item) => item.downloadLocation), action: () => api.doAction("files") },
@@ -260,7 +282,7 @@ function itemMenu(api, href, selected) {
   ]);
 }
 
-function listKind(target, view) {
+function listKind(target: Element, view: string) {
   if (target.closest?.(".items-scroll")) return "items";
   if (target.closest?.(".runs-scroll")) return "runs";
   if (target.closest?.(".reader-list")) return "reader";
@@ -269,16 +291,19 @@ function listKind(target, view) {
   return "";
 }
 
-function selectContents(node) {
+function selectContents(node: Element) {
   const range = document.createRange();
   range.selectNodeContents(node);
   const selection = window.getSelection();
-  selection.removeAllRanges();
-  selection.addRange(range);
+  selection!.removeAllRanges();
+  selection!.addRange(range);
 }
 
-export function ContextMenu({ menu, onClose }) {
-  const ref = useRef(null);
+export function ContextMenu({ menu, onClose }: {
+  menu: ContextMenuState;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
   const [hi, setHi] = useState(-1);
 
   useEffect(() => {
@@ -299,12 +324,12 @@ export function ContextMenu({ menu, onClose }) {
   }, [menu]);
 
   useEffect(() => {
-    function outside(event) {
+    function outside(event: MouseEvent) {
       if (event.button === 2) return;
-      if (ref.current?.contains(event.target)) return;
+      if (ref.current?.contains(event.target as Node)) return;
       onClose();
     }
-    function onKey(event) {
+    function onKey(event: KeyboardEvent) {
       const items = menu.items;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -369,7 +394,7 @@ export function ContextMenu({ menu, onClose }) {
   );
 }
 
-export function selectionLines(kind, api) {
+export function selectionLines(kind: string, api: { liveSchedules: () => ScheduleRow[]; liveRuns: () => CaptureRun[]; liveItems: () => Item[] }) {
   if (kind === "sources") {
     return lines(api.liveSchedules().map((row) => [row.name, row.source.url, row.schedule.downloadLocation].filter(Boolean).join("\t")));
   }

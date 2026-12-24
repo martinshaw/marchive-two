@@ -28,7 +28,7 @@ export function Sprite() {
   );
 }
 
-export function Icon({ href, className = "icon" }) {
+export function Icon({ href, className = "icon" }: { href: string; className?: string }) {
   return (
     <svg className={className}>
       <use href={href} />

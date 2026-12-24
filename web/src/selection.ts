@@ -1,15 +1,18 @@
-const REVEAL = {
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
+import type { ID, Marks, OrderRef, Picked, ReaderItem, SelectKind } from "./types.js";
+
+const REVEAL: Record<string, string> = {
   sources: ".content > .pane.is-on .table-scroll",
   runs: ".runs-scroll",
   items: ".items-scroll",
   reader: ".reader-scroll",
 };
 
-export function sameIds(a, b) {
+export function sameIds(a: ID[], b: ID[]): boolean {
   return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
-export function rangeIds(ordered, from, to) {
+export function rangeIds(ordered: ID[], from: ID, to: ID): ID[] | null {
   const start = ordered.indexOf(from);
   const end = ordered.indexOf(to);
   if (start < 0 || end < 0) return null;
@@ -18,7 +21,13 @@ export function rangeIds(ordered, from, to) {
   return ordered.slice(lo, hi + 1);
 }
 
-export function chooseRows(current, ordered, id, event, anchor) {
+export function chooseRows(
+  current: ID[],
+  ordered: ID[],
+  id: ID,
+  event: { metaKey?: boolean; shiftKey?: boolean } | null | undefined,
+  anchor: ID | null,
+): ID[] {
   const toggle = !!event?.metaKey;
   if (event?.shiftKey) {
     const range = rangeIds(ordered, anchor == null ? id : anchor, id);
@@ -28,7 +37,7 @@ export function chooseRows(current, ordered, id, event, anchor) {
   return [id];
 }
 
-export function reveal(kind, id) {
+export function reveal(kind: string, id: ID): void {
   const root = REVEAL[kind];
   if (!root) return;
   requestAnimationFrame(() => {
@@ -37,29 +46,43 @@ export function reveal(kind, id) {
   });
 }
 
+export interface SelectionApi {
+  view: string;
+  marks: MutableRefObject<Marks>;
+  scope: MutableRefObject<string>;
+  orderRef: MutableRefObject<OrderRef>;
+  picked: MutableRefObject<Picked>;
+  shownReader: ReaderItem[];
+  readerItems: ReaderItem[];
+  setScheduleIds: Dispatch<SetStateAction<ID[]>>;
+  setRunIds: Dispatch<SetStateAction<ID[]>>;
+  setItemIds: Dispatch<SetStateAction<ID[]>>;
+  setReaderIds: Dispatch<SetStateAction<ID[]>>;
+}
+
 export function createSelection({
   view, marks, scope, orderRef, picked, shownReader, readerItems,
   setScheduleIds, setRunIds, setItemIds, setReaderIds,
-}) {
-  function applyIds(kind, ids) {
+}: SelectionApi) {
+  function applyIds(kind: string, ids: ID[] | null) {
     if (kind === "runs") {
       const current = picked.current.runs;
-      const same = ids.length === 1 && current.length === 1 && ids[0] === current[0];
-      picked.current.runs = ids;
+      const same = !!ids && ids.length === 1 && current.length === 1 && ids[0] === current[0];
+      picked.current.runs = ids as ID[];
       if (!same) {
         picked.current.items = [];
         setItemIds([]);
         marks.current.items = { anchor: null, lead: null };
       }
-      setRunIds(ids);
+      setRunIds(ids as ID[]);
       return;
     }
-    picked.current[kind] = ids;
-    if (kind === "sources") setScheduleIds(ids);
-    else if (kind === "items") setItemIds(ids);
+    if (kind === "sources" || kind === "items" || kind === "reader") picked.current[kind] = ids as ID[];
+    if (kind === "sources") setScheduleIds(ids as ID[]);
+    else if (kind === "items") setItemIds(ids as ID[]);
     else if (kind === "reader") {
-      setReaderIds(ids);
-      if (ids.length === 1) {
+      setReaderIds(ids as ID[]);
+      if (ids && ids.length === 1) {
         const row = readerItems.find((item) => item.id === ids[0]);
         if (row) {
           marks.current.runs = { anchor: row.runId, lead: row.runId };
@@ -73,21 +96,22 @@ export function createSelection({
     }
   }
 
-  function tableScope() {
+  function tableScope(): SelectKind {
     if (view === "sources") return "sources";
     if (view === "reader") return "reader";
     if (view === "captures") return scope.current === "items" && (orderRef.current.items || []).length ? "items" : "runs";
     return "";
   }
 
-  function orderedIds(kind) {
+  function orderedIds(kind: string): ID[] {
     if (kind === "reader") return shownReader.map((item) => item.id);
-    return orderRef.current[kind] || [];
+    if (kind === "sources" || kind === "runs" || kind === "items") return orderRef.current[kind] || [];
+    return [];
   }
 
-  function take(kind, ordered, id, event) {
-    const mark = marks.current[kind];
-    const ids = chooseRows(picked.current[kind], ordered, id, event, mark.anchor);
+  function take(kind: string, ordered: ID[], id: ID, event: { metaKey?: boolean; shiftKey?: boolean } | null) {
+    const mark = marks.current[kind as keyof Marks];
+    const ids = chooseRows(picked.current[kind as keyof Picked], ordered, id, event, mark.anchor);
     if (event?.shiftKey && mark.anchor != null && ordered.includes(mark.anchor)) mark.lead = id;
     else {
       mark.anchor = id;
@@ -98,13 +122,13 @@ export function createSelection({
     reveal(kind, id);
   }
 
-  function move(delta, extend) {
+  function move(delta: number, extend: boolean) {
     const kind = tableScope();
     const ordered = orderedIds(kind);
     if (!kind || !ordered.length) return;
-    const mark = marks.current[kind];
-    const current = picked.current[kind];
-    let leadIndex = ordered.indexOf(mark.lead);
+    const mark = marks.current[kind as keyof Marks];
+    const current = picked.current[kind as keyof Picked];
+    let leadIndex = ordered.indexOf(mark.lead as ID);
     if (leadIndex < 0 && current.length) leadIndex = ordered.indexOf(current[current.length - 1]);
     const nextIndex = leadIndex < 0 ? (delta < 0 ? ordered.length - 1 : 0) : Math.max(0, Math.min(ordered.length - 1, leadIndex + delta));
     const id = ordered[nextIndex];
@@ -121,22 +145,22 @@ export function createSelection({
     reveal(kind, id);
   }
 
-  function selectAll(kind) {
+  function selectAll(kind?: string) {
     const which = kind || tableScope();
     const ordered = orderedIds(which);
     if (!which || !ordered.length) return;
-    marks.current[which] = { anchor: ordered[0], lead: ordered[ordered.length - 1] };
+    marks.current[which as keyof Marks] = { anchor: ordered[0], lead: ordered[ordered.length - 1] };
     scope.current = which;
     applyIds(which, ordered.slice());
     reveal(which, ordered[ordered.length - 1]);
   }
 
-  function ensureRow(kind, id) {
+  function ensureRow(kind: string, id: ID | string | null) {
     if (id == null) return;
-    const current = picked.current[kind] || [];
-    if (!current.includes(id)) {
-      marks.current[kind] = { anchor: id, lead: id };
-      applyIds(kind, [id]);
+    const current = (kind === "sources" || kind === "runs" || kind === "items" || kind === "reader" ? picked.current[kind] : []) || [];
+    if (!current.includes(id as ID)) {
+      marks.current[kind as keyof Marks] = { anchor: id as ID, lead: id as ID };
+      applyIds(kind, [id as ID]);
     }
     scope.current = kind;
   }

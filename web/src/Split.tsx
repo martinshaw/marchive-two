@@ -1,14 +1,14 @@
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
-function storedSizes(key, fallback) {
+function storedSizes(key: string, fallback: number[]) {
   try {
-    const raw = JSON.parse(localStorage.getItem(key) || "");
-    if (Array.isArray(raw) && raw.length === fallback.length && raw.every((size) => Number.isFinite(size) && size > 0)) return raw;
+    const raw = JSON.parse(localStorage.getItem(key) || "") as unknown;
+    if (Array.isArray(raw) && raw.length === fallback.length && raw.every((size) => Number.isFinite(size) && size > 0)) return raw as number[];
   } catch { /* Keep the built-in sizes. */ }
   return fallback;
 }
 
-function clampPair(sizes, index, nextA, span, min) {
+function clampPair(sizes: number[], index: number, nextA: number, span: number, min: number) {
   const total = sizes[index] + sizes[index + 1];
   const minPct = Math.min(total / 2, (min / Math.max(span, 1)) * 100);
   let a = nextA;
@@ -22,17 +22,30 @@ function clampPair(sizes, index, nextA, span, min) {
   return next;
 }
 
-export function Split({ storageKey, direction = "column", sizes: initial, min = 88, children }) {
+interface DragState {
+  index: number;
+  pointer: number;
+  start: number;
+  sizes: number[];
+}
+
+export function Split({ storageKey, direction = "column", sizes: initial, min = 88, children }: {
+  storageKey: string;
+  direction?: string;
+  sizes: number[];
+  min?: number;
+  children: ReactNode;
+}) {
   const panes = Array.isArray(children) ? children.filter(Boolean) : [children];
   const [sizes, setSizes] = useState(() => storedSizes(storageKey, initial));
   const [active, setActive] = useState(-1);
-  const box = useRef(null);
+  const box = useRef<HTMLDivElement | null>(null);
   const sizesRef = useRef(sizes);
-  const drag = useRef(null);
+  const drag = useRef<DragState | null>(null);
   sizesRef.current = sizes.length === panes.length ? sizes : initial;
   const live = sizes.length === panes.length ? sizes : initial;
 
-  function remember(next) {
+  function remember(next: number[]) {
     sizesRef.current = next;
     setSizes(next);
     try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* The layout still updates. */ }
@@ -43,7 +56,7 @@ export function Split({ storageKey, direction = "column", sizes: initial, min = 
     return direction === "column" ? rect?.height || 1 : rect?.width || 1;
   }
 
-  function move(event) {
+  function move(event: PointerEvent) {
     const current = drag.current;
     if (!current || event.pointerId !== current.pointer) return;
     const pos = direction === "column" ? event.clientY : event.clientX;
@@ -53,7 +66,7 @@ export function Split({ storageKey, direction = "column", sizes: initial, min = 
     setSizes(next);
   }
 
-  function end(event) {
+  function end(event: PointerEvent) {
     const current = drag.current;
     if (!current || event.pointerId !== current.pointer) return;
     drag.current = null;
@@ -65,7 +78,7 @@ export function Split({ storageKey, direction = "column", sizes: initial, min = 
     remember(sizesRef.current);
   }
 
-  function start(index, event) {
+  function start(index: number, event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
     event.preventDefault();
     drag.current = {
@@ -82,7 +95,7 @@ export function Split({ storageKey, direction = "column", sizes: initial, min = 
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* The window listeners still follow the pointer. */ }
   }
 
-  function nudge(index, amount) {
+  function nudge(index: number, amount: number) {
     remember(clampPair(sizesRef.current, index, sizesRef.current[index] + amount, span(), min));
   }
 
@@ -99,7 +112,7 @@ export function Split({ storageKey, direction = "column", sizes: initial, min = 
               aria-label="Resize"
               onPointerDown={(event) => start(index - 1, event)}
               onDoubleClick={() => remember(initial)}
-              onKeyDown={(event) => {
+              onKeyDown={(event: ReactKeyboardEvent<HTMLDivElement>) => {
                 const step = event.shiftKey ? 8 : 3;
                 if (direction === "column" && event.key === "ArrowDown") { event.preventDefault(); nudge(index - 1, step); }
                 if (direction === "column" && event.key === "ArrowUp") { event.preventDefault(); nudge(index - 1, -step); }

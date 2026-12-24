@@ -1,8 +1,16 @@
 import { useEffect, useState } from "react";
 import { tweetAvatar, tweetIdentity, tweetMedia, tweetParts, tweetStamp } from "./tweet.js";
+import type { ItemMessage } from "./types.js";
 
-export function TweetText({ data, text }) {
-  const [meta, setMeta] = useState(null);
+interface TweetMeta {
+  url?: string;
+  authors?: string[];
+  handle?: string;
+  capturedAt?: string;
+}
+
+export function TweetText({ data, text }: { data: ItemMessage; text: string }) {
+  const [meta, setMeta] = useState<TweetMeta | null>(null);
   const body = text === "Loading…" ? "" : text;
 
   useEffect(() => {
@@ -12,7 +20,7 @@ export function TweetText({ data, text }) {
     }
     let cancel = false;
     fetch(`/api/items/${data.id}/files/metadata.json`, { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
+      .then((response) => (response.ok ? response.json() as Promise<TweetMeta> : null))
       .then((next) => { if (!cancel) setMeta(next); })
       .catch(() => { if (!cancel) setMeta(null); });
     return () => { cancel = true; };
@@ -30,7 +38,7 @@ export function TweetText({ data, text }) {
   const images = media.filter((file) => file.kind === "image");
   const rest = media.filter((file) => file.kind !== "image");
   const when = tweetStamp(meta?.capturedAt || data.capturedAt);
-  const fileURL = (name) => `/api/items/${data.id}/files/${encodeURIComponent(name)}`;
+  const fileURL = (name: string) => `/api/items/${data.id}/files/${encodeURIComponent(name)}`;
 
   return (
     <article className="tweet">
@@ -68,7 +76,7 @@ export function TweetText({ data, text }) {
   );
 }
 
-function TweetCopy({ text }) {
+function TweetCopy({ text }: { text: string }) {
   return tweetParts(text).map((part, index) => {
     if (part.type === "link") {
       return <a key={index} className="tweet-link" href={part.value} target="_blank" rel="noreferrer">{part.value}</a>;

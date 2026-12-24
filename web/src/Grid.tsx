@@ -1,17 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import type { GridColumn, GridRow, ID } from "./types.js";
 
-function safeDragName(name) {
+function safeDragName(name: string | undefined) {
   const clean = String(name || "Archive").replace(/[\\/:*?"<>|]/g, " ").replace(/\s+/g, " ").trim();
   return (clean || "Archive").slice(0, 80);
 }
 
-function fileURL(path) {
+function fileURL(path: string) {
   const slash = path.replaceAll("\\", "/");
   const abs = slash.startsWith("/") ? slash : `/${slash}`;
   return `file://${abs.split("/").map((part, index) => (index === 0 ? "" : encodeURIComponent(part))).join("/")}`;
 }
 
-function startFinderDrag(event, row) {
+function startFinderDrag(event: ReactDragEvent<HTMLTableRowElement>, row: GridRow) {
   const path = row.dragPath;
   if (!path) return;
   const platform = navigator.platform || "";
@@ -19,26 +20,26 @@ function startFinderDrag(event, row) {
   const file = `${safeDragName(row.dragName)}${ext}`;
   const endpoint = new URL("/api/finder", window.location.origin);
   endpoint.searchParams.set("path", path);
-  event.dataTransfer.effectAllowed = "copy";
-  event.dataTransfer.setData("text/plain", path);
-  event.dataTransfer.setData("text/uri-list", fileURL(path));
-  event.dataTransfer.setData("DownloadURL", `application/octet-stream:${file}:${endpoint}`);
+  event.dataTransfer!.effectAllowed = "copy";
+  event.dataTransfer!.setData("text/plain", path);
+  event.dataTransfer!.setData("text/uri-list", fileURL(path));
+  event.dataTransfer!.setData("DownloadURL", `application/octet-stream:${file}:${endpoint}`);
   const ghost = document.createElement("div");
   ghost.className = "drag-proxy";
   ghost.textContent = row.dragName || file;
   document.body.appendChild(ghost);
-  event.dataTransfer.setDragImage(ghost, 12, 12);
+  event.dataTransfer!.setDragImage(ghost, 12, 12);
   event.currentTarget.addEventListener("dragend", () => ghost.remove(), { once: true });
 }
 
-function sortValue(sort, text) {
+function sortValue(sort: string | undefined, text: string | undefined) {
   const raw = String(sort != null && sort !== "" ? sort : text || "").trim();
-  if (!raw) return { empty: true, num: null, text: "" };
+  if (!raw) return { empty: true, num: null as number | null, text: "" };
   if (/^-?\d+(\.\d+)?$/.test(raw)) return { empty: false, num: Number(raw), text: raw };
-  return { empty: false, num: null, text: raw.toLowerCase() };
+  return { empty: false, num: null as number | null, text: raw.toLowerCase() };
 }
 
-function compareRows(a, b, spec) {
+function compareRows(a: GridRow, b: GridRow, spec: { index: number; dir: number }) {
   const av = sortValue(a.cells[spec.index]?.sort, a.cells[spec.index]?.sortText);
   const bv = sortValue(b.cells[spec.index]?.sort, b.cells[spec.index]?.sortText);
   if (av.empty !== bv.empty) return av.empty ? 1 : -1;
@@ -49,11 +50,27 @@ function compareRows(a, b, spec) {
   return cmp * spec.dir;
 }
 
-export function Grid({ columns, rows, visible, empty, onActivate, onOrder }) {
-  const tableRef = useRef(null);
-  const [widths, setWidths] = useState(null);
-  const [sort, setSort] = useState(null);
-  const drag = useRef(null);
+interface ResizeState {
+  index: number;
+  startX: number;
+  start: number[];
+  moved: boolean;
+  active: boolean;
+  suppress: boolean;
+}
+
+export function Grid({ columns, rows, visible, empty, onActivate, onOrder }: {
+  columns: GridColumn[];
+  rows: GridRow[];
+  visible: boolean;
+  empty: string;
+  onActivate?: (row: GridRow, dbl: boolean, event: ReactMouseEvent<HTMLTableRowElement> | null, ordered: ID[]) => void;
+  onOrder?: (keys: ID[]) => void;
+}) {
+  const tableRef = useRef<HTMLTableElement | null>(null);
+  const [widths, setWidths] = useState<number[] | null>(null);
+  const [sort, setSort] = useState<{ index: number; dir: number } | null>(null);
+  const drag = useRef<ResizeState | null>(null);
 
   const ordered = sort ? [...rows].sort((a, b) => compareRows(a, b, sort)) : rows;
   const orderedKeys = ordered.filter((row) => row.visible).map((row) => row.key);
@@ -66,10 +83,10 @@ export function Grid({ columns, rows, visible, empty, onActivate, onOrder }) {
     if (!visible || widths) return;
     const table = tableRef.current;
     const parent = table?.closest(".table-scroll");
-    if (!table || !parent || parent.clientWidth < 80) return;
+    if (!table || !parent || (parent as HTMLElement).clientWidth < 80) return;
     const headers = table.querySelectorAll("thead th");
     if (!headers.length) return;
-    const next = [];
+    const next: number[] = [];
     let sum = 0;
     let grow = headers.length - 1;
     headers.forEach((th, index) => {
@@ -78,13 +95,13 @@ export function Grid({ columns, rows, visible, empty, onActivate, onOrder }) {
       sum += width;
       if (th.classList.contains("col-name")) grow = index;
     });
-    const extra = parent.clientWidth - sum;
+    const extra = (parent as HTMLElement).clientWidth - sum;
     if (extra > 1) next[grow] += extra;
     setWidths(next);
   }, [visible, widths, columns.length, rows.length]);
 
   useEffect(() => {
-    function move(event) {
+    function move(event: PointerEvent) {
       const state = drag.current;
       if (!state) return;
       const dx = event.clientX - state.startX;
@@ -115,16 +132,16 @@ export function Grid({ columns, rows, visible, empty, onActivate, onOrder }) {
     };
   }, []);
 
-  function toggleSort(index) {
+  function toggleSort(index: number) {
     setSort((spec) => {
       if (spec && spec.index === index) return { index, dir: -spec.dir };
       return { index, dir: 1 };
     });
   }
 
-  function startResize(event, index) {
+  function startResize(event: ReactPointerEvent<HTMLSpanElement>, index: number) {
     event.preventDefault();
-    const headers = tableRef.current.querySelectorAll("thead th");
+    const headers = tableRef.current!.querySelectorAll("thead th");
     const start = Array.from(headers).map((cell) => cell.getBoundingClientRect().width);
     drag.current = { index, startX: event.clientX, start, moved: false, active: true, suppress: false };
     document.body.classList.add("is-resizing");

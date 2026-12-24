@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { KINDS } from "./kinds.js";
 import { Icon } from "./sprite.jsx";
+import type { Library } from "./types.js";
 
 const SIDE_KEY = "marchive-sidebar";
 const SIDE_WIDTH_KEY = "marchive-sidebar-width";
@@ -8,7 +9,22 @@ const SIDE_DEFAULT = 220;
 const SIDE_MIN = 168;
 const SIDE_MAX = 420;
 
-const SECTIONS = [
+interface SideItem {
+  view: string;
+  filter: string;
+  icon: string;
+  tone: string;
+  text: string;
+  count?: string;
+}
+
+interface SideSection {
+  id: string;
+  label: string;
+  items: SideItem[];
+}
+
+const SECTIONS: SideSection[] = [
   {
     id: "library",
     label: "Library",
@@ -56,12 +72,12 @@ const SECTIONS = [
 
 function storedSidebar() {
   const known = SECTIONS.map((section) => section.id);
-  const fallback = { order: known, collapsed: {} };
+  const fallback = { order: known, collapsed: {} as Record<string, boolean> };
   try {
-    const raw = JSON.parse(localStorage.getItem(SIDE_KEY) || "");
-    const order = Array.isArray(raw.order) ? raw.order.filter((id) => known.includes(id)) : [];
+    const raw = JSON.parse(localStorage.getItem(SIDE_KEY) || "") as { order?: unknown; collapsed?: Record<string, unknown> };
+    const order = Array.isArray(raw.order) ? (raw.order as string[]).filter((id) => known.includes(id)) : [];
     for (const id of known) if (!order.includes(id)) order.push(id);
-    const collapsed = {};
+    const collapsed: Record<string, boolean> = {};
     for (const id of known) collapsed[id] = !!raw.collapsed?.[id];
     return { order, collapsed };
   } catch {
@@ -77,16 +93,23 @@ function storedSideWidth() {
   return SIDE_DEFAULT;
 }
 
-function clampSide(value, max) {
+function clampSide(value: number, max: number) {
   return Math.round(Math.min(Math.max(value, SIDE_MIN), Math.max(SIDE_MIN, max)));
 }
 
-function pack(order, dragId, dropIndex) {
+function pack(order: string[], dragId: string, dropIndex: number) {
   const rest = order.filter((id) => id !== dragId);
   return [...rest.slice(0, dropIndex), dragId, ...rest.slice(dropIndex)];
 }
 
-export function Menu({ name, titleClass = "menu-title", open, onOpen, onHover, children }) {
+export function Menu({ name, titleClass = "menu-title", open, onOpen, onHover, children }: {
+  name: string;
+  titleClass?: string;
+  open: boolean;
+  onOpen: () => void;
+  onHover: () => void;
+  children: ReactNode;
+}) {
   return (
     <div className={open ? "menu is-open" : "menu"} onMouseDown={(event) => event.stopPropagation()}>
       <button type="button" className={titleClass} aria-expanded={open} aria-haspopup="true" onMouseOver={onHover} onClick={onOpen}>{name}</button>
@@ -95,7 +118,13 @@ export function Menu({ name, titleClass = "menu-title", open, onOpen, onHover, c
   );
 }
 
-function Tool({ icon, label, disabled, danger, onClick }) {
+function Tool({ icon, label, disabled, danger, onClick }: {
+  icon: string;
+  label: string;
+  disabled?: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
   return (
     <button type="button" className={danger ? "tool danger-tool" : "tool"} disabled={disabled} onMouseDown={(event) => event.stopPropagation()} onClick={onClick}>
       <Icon href={icon} />
@@ -104,7 +133,19 @@ function Tool({ icon, label, disabled, danger, onClick }) {
   );
 }
 
-export function MenuBar({ menu, setMenu, doAction, showView, library, runnerOn, editOn, filesOn, removeOn, sourcesOn, activeRun }) {
+export function MenuBar({ menu, setMenu, doAction, showView, library, runnerOn, editOn, filesOn, removeOn, sourcesOn, activeRun }: {
+  menu: string;
+  setMenu: Dispatch<SetStateAction<string>>;
+  doAction: (action: string) => void;
+  showView: (view: string, filter: string) => void;
+  library: Library | null;
+  runnerOn: boolean;
+  editOn: boolean;
+  filesOn: boolean;
+  removeOn: boolean;
+  sourcesOn: boolean;
+  activeRun: boolean;
+}) {
   return (
     <header className="menubar">
       <nav className="menus" aria-label="Application">
@@ -146,7 +187,17 @@ export function MenuBar({ menu, setMenu, doAction, showView, library, runnerOn, 
   );
 }
 
-export function Toolbar({ query, setQuery, doAction, runnerOn, sourcesOn, activeRun, editOn, filesOn, removeOn }) {
+export function Toolbar({ query, setQuery, doAction, runnerOn, sourcesOn, activeRun, editOn, filesOn, removeOn }: {
+  query: string;
+  setQuery: Dispatch<SetStateAction<string>>;
+  doAction: (action: string) => void;
+  runnerOn: boolean;
+  sourcesOn: boolean;
+  activeRun: boolean;
+  editOn: boolean;
+  filesOn: boolean;
+  removeOn: boolean;
+}) {
   return (
     <div className="toolbar">
       <div className="tools" role="toolbar" aria-label="Actions">
@@ -173,7 +224,11 @@ export function Toolbar({ query, setQuery, doAction, runnerOn, sourcesOn, active
   );
 }
 
-export function ChromeBusyDialog({ open, capturing, onClose }) {
+export function ChromeBusyDialog({ open, capturing, onClose }: {
+  open: boolean;
+  capturing: boolean;
+  onClose: () => void;
+}) {
   if (!open) return null;
   const title = capturing ? "Chrome is capturing a page" : "Chrome is already open";
   const body = capturing
@@ -194,18 +249,52 @@ export function ChromeBusyDialog({ open, capturing, onClose }) {
   );
 }
 
-export function Sidebar({ view, filter, counts, showView }) {
-  const stored = useRef(null);
+interface SideStored {
+  order: string[];
+  collapsed: Record<string, boolean>;
+}
+
+interface SideSession {
+  id: string;
+  order: string[];
+  base: Record<string, number>;
+  heights: Record<string, number>;
+  origin: number;
+  grab: number;
+  startX: number;
+  startY: number;
+  lastY: number;
+  moved: boolean;
+  dropIndex: number;
+  settling?: boolean;
+  liveTranslates?: Record<string, number>;
+  slotTranslates?: Record<string, number>;
+  cleanup?: () => void;
+}
+
+interface SideDrag {
+  id: string;
+  translates: Record<string, number>;
+  settling: boolean;
+}
+
+export function Sidebar({ view, filter, counts, showView }: {
+  view: string;
+  filter: string;
+  counts: Record<string, number>;
+  showView: (view: string, filter: string) => void;
+}) {
+  const stored = useRef<SideStored | null>(null);
   if (!stored.current) stored.current = storedSidebar();
   const [order, setOrder] = useState(stored.current.order);
   const [collapsed, setCollapsed] = useState(stored.current.collapsed);
-  const [drag, setDrag] = useState(null);
-  const asideRef = useRef(null);
-  const wrapRef = useRef(null);
+  const [drag, setDrag] = useState<SideDrag | null>(null);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const [sideWidth, setSideWidth] = useState(storedSideWidth);
   const preferredRef = useRef(sideWidth);
   const [splitOn, setSplitOn] = useState(false);
-  const sessionRef = useRef(null);
+  const sessionRef = useRef<SideSession | null>(null);
   const skipClick = useRef(false);
   const settleTimer = useRef(0);
   const byId = Object.fromEntries(SECTIONS.map((section) => [section.id, section]));
@@ -235,7 +324,7 @@ export function Sidebar({ view, filter, counts, showView }) {
     return () => window.removeEventListener("resize", fit);
   }, []);
 
-  function rememberWidth(next) {
+  function rememberWidth(next: number) {
     const width = clampSide(next, SIDE_MAX);
     preferredRef.current = width;
     const shown = clampSide(width, sideLimit());
@@ -244,23 +333,23 @@ export function Sidebar({ view, filter, counts, showView }) {
     return shown;
   }
 
-  function onSplitPointerDown(event) {
+  function onSplitPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || sessionRef.current) return;
     event.preventDefault();
     event.stopPropagation();
     const pointer = event.pointerId;
     const startX = event.clientX;
-    const startW = wrapRef.current.getBoundingClientRect().width;
+    const startW = wrapRef.current!.getBoundingClientRect().width;
     let delta = 0;
     setSplitOn(true);
     document.body.classList.add("is-col-resize");
     try { event.currentTarget.setPointerCapture(pointer); } catch { /* Window listeners still follow the pointer. */ }
-    function move(e) {
+    function move(e: PointerEvent) {
       if (e.pointerId !== pointer) return;
       delta = e.clientX - startX;
       setSideWidth(clampSide(startW + delta, sideLimit()));
     }
-    function end(e) {
+    function end(e: PointerEvent) {
       if (e.pointerId !== pointer) return;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
@@ -274,13 +363,13 @@ export function Sidebar({ view, filter, counts, showView }) {
     window.addEventListener("pointercancel", end);
   }
 
-  function onSplitKey(event) {
+  function onSplitKey(event: ReactKeyboardEvent<HTMLDivElement>) {
     const step = event.shiftKey ? 24 : 8;
     if (event.key === "ArrowRight") { event.preventDefault(); rememberWidth(sideWidth + step); }
     if (event.key === "ArrowLeft") { event.preventDefault(); rememberWidth(sideWidth - step); }
   }
 
-  function onHeaderClick(id) {
+  function onHeaderClick(id: string) {
     if (skipClick.current) {
       skipClick.current = false;
       return;
@@ -288,23 +377,25 @@ export function Sidebar({ view, filter, counts, showView }) {
     setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function onHeaderPointerDown(event, id) {
+  function onHeaderPointerDown(event: ReactPointerEvent<HTMLButtonElement>, id: string) {
     if (event.button !== 0 || sessionRef.current) return;
-    const aside = asideRef.current;
-    if (!aside) return;
+    const asideNode = asideRef.current;
+    if (!asideNode) return;
+    const aside: HTMLElement = asideNode;
     const sideRect = aside.getBoundingClientRect();
-    const base = {};
-    const heights = {};
+    const base: Record<string, number> = {};
+    const heights: Record<string, number> = {};
     for (const el of aside.querySelectorAll(".side-group")) {
-      const rect = el.getBoundingClientRect();
-      base[el.dataset.id] = rect.top - sideRect.top + aside.scrollTop;
-      heights[el.dataset.id] = rect.height;
+      const group = el as HTMLElement;
+      const rect = group.getBoundingClientRect();
+      base[group.dataset.id!] = rect.top - sideRect.top + aside.scrollTop;
+      heights[group.dataset.id!] = rect.height;
     }
-    const contentY = (clientY) => {
+    const contentY = (clientY: number) => {
       const rect = aside.getBoundingClientRect();
       return clientY - rect.top + aside.scrollTop;
     };
-    const session = {
+    const session: SideSession = {
       id,
       order,
       base,
@@ -319,8 +410,8 @@ export function Sidebar({ view, filter, counts, showView }) {
     };
     sessionRef.current = session;
 
-    function topsFor(dropIndex) {
-      const tops = {};
+    function topsFor(dropIndex: number) {
+      const tops: Record<string, number> = {};
       let y = session.origin;
       for (const key of pack(session.order, session.id, dropIndex)) {
         tops[key] = y;
@@ -329,7 +420,7 @@ export function Sidebar({ view, filter, counts, showView }) {
       return tops;
     }
 
-    function dropIndexFor(clientY) {
+    function dropIndexFor(clientY: number) {
       const center = contentY(clientY) - session.grab + session.heights[session.id] / 2;
       let index = 0;
       for (const key of session.order) {
@@ -339,11 +430,11 @@ export function Sidebar({ view, filter, counts, showView }) {
       return index;
     }
 
-    function paint(clientY, settling) {
+    function paint(clientY: number, settling: boolean) {
       const dropIndex = settling ? session.dropIndex : dropIndexFor(clientY);
       session.dropIndex = dropIndex;
       const tops = topsFor(dropIndex);
-      const translates = {};
+      const translates: Record<string, number> = {};
       const rect = aside.getBoundingClientRect();
       const min = aside.scrollTop;
       const max = aside.scrollTop + rect.height - Math.min(session.heights[session.id], 36);
@@ -360,7 +451,7 @@ export function Sidebar({ view, filter, counts, showView }) {
       setDrag({ id: session.id, translates, settling });
     }
 
-    function move(e) {
+    function move(e: PointerEvent) {
       const current = sessionRef.current;
       if (!current || current.settling) return;
       current.lastY = e.clientY;
@@ -375,8 +466,8 @@ export function Sidebar({ view, filter, counts, showView }) {
       paint(e.clientY, false);
     }
 
-    function end(e) {
-      session.cleanup();
+    function end(e: PointerEvent) {
+      session.cleanup!();
       document.body.classList.remove("is-side-drag");
       const current = sessionRef.current;
       if (!current || !current.moved) {
@@ -392,9 +483,9 @@ export function Sidebar({ view, filter, counts, showView }) {
       const next = pack(current.order, current.id, current.dropIndex);
       const same = next.every((key, index) => key === current.order[index]);
       current.settling = true;
-      setDrag({ id: current.id, translates: current.liveTranslates, settling: true });
+      setDrag({ id: current.id, translates: current.liveTranslates!, settling: true });
       requestAnimationFrame(() => {
-        setDrag({ id: current.id, translates: current.slotTranslates, settling: true });
+        setDrag({ id: current.id, translates: current.slotTranslates!, settling: true });
       });
       settleTimer.current = window.setTimeout(() => {
         if (!same) setOrder(next);
@@ -433,7 +524,7 @@ export function Sidebar({ view, filter, counts, showView }) {
                 type="button"
                 className="side-label"
                 aria-expanded={!closed}
-                onMouseDown={(event) => event.stopPropagation()}
+                onMouseDown={(event: ReactMouseEvent<HTMLButtonElement>) => event.stopPropagation()}
                 onPointerDown={(event) => onHeaderPointerDown(event, id)}
                 onClick={() => onHeaderClick(id)}
               >

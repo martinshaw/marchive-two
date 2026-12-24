@@ -1,11 +1,38 @@
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import { itemKindLabel } from "./format.js";
 import { Message } from "./Message.jsx";
 import { heldMessage } from "./CapturePane.jsx";
+import type { ID, MessageState, ReaderGroup, ReaderItem } from "./types.js";
 
 export function ReaderPane({
   view, groups, shownReader, readerIds, query, readerList, take, oneReader, readerMessage, readerHold,
   sources, kinds, source, kind, read, sort, group, filtered,
   onSource, onKind, onRead, onSort, onGroup, onClear,
+}: {
+  view: string;
+  groups: ReaderGroup[];
+  shownReader: ReaderItem[];
+  readerIds: ID[];
+  query: string;
+  readerList: RefObject<HTMLDivElement | null>;
+  take: (kind: string, ordered: ID[], id: ID, event: { metaKey?: boolean; shiftKey?: boolean } | null) => void;
+  oneReader: ID | null;
+  readerMessage: MessageState;
+  readerHold: string;
+  sources: string[];
+  kinds: string[];
+  source: string;
+  kind: string;
+  read: string;
+  sort: string;
+  group: string;
+  filtered: boolean;
+  onSource: Dispatch<SetStateAction<string>>;
+  onKind: Dispatch<SetStateAction<string>>;
+  onRead: Dispatch<SetStateAction<string>>;
+  onSort: Dispatch<SetStateAction<string>>;
+  onGroup: Dispatch<SetStateAction<string>>;
+  onClear: () => void;
 }) {
   const selected = new Set(readerIds);
   return (

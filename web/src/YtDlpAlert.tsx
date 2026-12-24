@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import type { YtDlpSnapshot } from "./types.js";
 
-function mb(n) {
+function mb(n: number | undefined) {
   if (!n || n < 0) return "0 MB";
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function YtDlpStep({ active, onReady }) {
-  const [data, setData] = useState({
+export function YtDlpStep({ active, onReady }: { active: boolean; onReady: () => void }) {
+  const [data, setData] = useState<YtDlpSnapshot>({
     phase: "idle",
     message: "YouTube video, audio, subtitles, and comments need yt-dlp. Marchive downloads the current release into its data folder before this source is saved.",
   });
@@ -20,7 +21,7 @@ export function YtDlpStep({ active, onReady }) {
       try {
         const response = await fetch("/api/ytdlp", { cache: "no-store" });
         if (!response.ok || stop) return;
-        const next = await response.json();
+        const next = await response.json() as YtDlpSnapshot;
         if (stop) return;
         setData(next);
         if ((next.installed || next.phase === "done") && !told.current) {
@@ -43,14 +44,14 @@ export function YtDlpStep({ active, onReady }) {
   const phase = data.phase || "idle";
   const working = phase === "downloading" || phase === "installing";
   const ready = !!(data.installed || phase === "done");
-  const known = data.total > 0 && phase === "downloading";
+  const known = (data.total as number) > 0 && phase === "downloading";
   const busy = phase === "installing" || (working && !known);
   let bar = "0%";
   if (busy) bar = "";
   else if (ready) bar = "100%";
-  else if (data.total > 0) bar = `${Math.max(0, Math.min(100, (data.received / data.total) * 100))}%`;
+  else if ((data.total as number) > 0) bar = `${Math.max(0, Math.min(100, ((data.received as number) / (data.total as number)) * 100))}%`;
   let label = "";
-  if (phase === "downloading" && data.total > 0) label = `Downloading… ${mb(data.received)} of ${mb(data.total)}`;
+  if (phase === "downloading" && (data.total as number) > 0) label = `Downloading… ${mb(data.received)} of ${mb(data.total)}`;
   else if (working) label = data.message || "";
   else if (ready) label = data.version ? `yt-dlp ${data.version} is ready.` : "yt-dlp is ready.";
 
@@ -58,11 +59,11 @@ export function YtDlpStep({ active, onReady }) {
     setData({ phase: "downloading", received: 0, total: 0, message: "Downloading yt-dlp…" });
     const response = await fetch("/api/ytdlp/install", { method: "POST" });
     if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
+      const body = await response.json().catch(() => ({})) as { error?: string };
       setData({ phase: "failed", error: body.error || "Could not start the download." });
       return;
     }
-    setData(await response.json());
+    setData(await response.json() as YtDlpSnapshot);
   }
 
   return (
@@ -81,7 +82,7 @@ export function YtDlpStep({ active, onReady }) {
           onClick={async () => {
             await fetch("/api/ytdlp/install/cancel", { method: "POST" });
             const response = await fetch("/api/ytdlp", { cache: "no-store" });
-            if (response.ok) setData(await response.json());
+            if (response.ok) setData(await response.json() as YtDlpSnapshot);
           }}
         >
           Cancel download
@@ -91,8 +92,13 @@ export function YtDlpStep({ active, onReady }) {
   );
 }
 
-export function YtDlpAlert({ open, update, onClose, onStatus }) {
-  const [data, setData] = useState({
+export function YtDlpAlert({ open, update, onClose, onStatus }: {
+  open: boolean;
+  update: boolean;
+  onClose: () => void;
+  onStatus: (text: string) => void;
+}) {
+  const [data, setData] = useState<YtDlpSnapshot>({
     phase: "idle",
     message: "YouTube captures use yt-dlp. Marchive can download the current release and replace it when you ask.",
   });
@@ -105,7 +111,7 @@ export function YtDlpAlert({ open, update, onClose, onStatus }) {
       try {
         const response = await fetch("/api/ytdlp", { cache: "no-store" });
         if (!response.ok || stop) return;
-        const next = await response.json();
+        const next = await response.json() as YtDlpSnapshot;
         if (stop) return;
         setData(next);
         const phase = next.phase || "idle";
@@ -127,7 +133,7 @@ export function YtDlpAlert({ open, update, onClose, onStatus }) {
   if (!open) return null;
   const phase = data.phase || "idle";
   const working = phase === "downloading" || phase === "installing";
-  const known = data.total > 0 && phase === "downloading";
+  const known = (data.total as number) > 0 && phase === "downloading";
   const busy = phase === "installing" || (working && !known);
   const title = phase === "done" ? "yt-dlp is installed"
     : phase === "failed" ? "yt-dlp could not be installed"
@@ -137,9 +143,9 @@ export function YtDlpAlert({ open, update, onClose, onStatus }) {
   let bar = "0%";
   if (busy) bar = "";
   else if (phase === "done") bar = "100%";
-  else if (data.total > 0) bar = `${Math.max(0, Math.min(100, (data.received / data.total) * 100))}%`;
+  else if ((data.total as number) > 0) bar = `${Math.max(0, Math.min(100, ((data.received as number) / (data.total as number)) * 100))}%`;
   let label = "";
-  if (phase === "downloading" && data.total > 0) label = `Downloading… ${mb(data.received)} of ${mb(data.total)}`;
+  if (phase === "downloading" && (data.total as number) > 0) label = `Downloading… ${mb(data.received)} of ${mb(data.total)}`;
   else if (working) label = data.message || "";
   const action = update || data.installed ? "Update" : "Install";
 
@@ -147,11 +153,11 @@ export function YtDlpAlert({ open, update, onClose, onStatus }) {
     setData({ phase: "downloading", received: 0, total: 0, message: "Downloading yt-dlp…" });
     const response = await fetch(update || data.installed ? "/api/ytdlp/update" : "/api/ytdlp/install", { method: "POST" });
     if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
+      const body = await response.json().catch(() => ({})) as { error?: string };
       setData({ phase: "failed", error: body.error || "Could not start the download." });
       return;
     }
-    setData(await response.json());
+    setData(await response.json() as YtDlpSnapshot);
   }
 
   return (
@@ -173,7 +179,7 @@ export function YtDlpAlert({ open, update, onClose, onStatus }) {
               onClick={async () => {
                 await fetch("/api/ytdlp/install/cancel", { method: "POST" });
                 const response = await fetch("/api/ytdlp", { cache: "no-store" });
-                if (response.ok) setData(await response.json());
+                if (response.ok) setData(await response.json() as YtDlpSnapshot);
               }}
             >
               Cancel

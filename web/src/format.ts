@@ -1,8 +1,9 @@
 import { captureParts as kindCaptureParts, kindLabel } from "./kinds.js";
+import type { CaptureOptions, CaptureStored, Item, ItemFile, Meter } from "./types.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function stamp(value) {
+export function stamp(value: string | null | undefined): string {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -11,20 +12,20 @@ export function stamp(value) {
   return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()} ${hours}:${minutes}`;
 }
 
-export function unix(value) {
+export function unix(value: string | null | undefined): string {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return String(Math.floor(date.getTime() / 1000));
 }
 
-export function shortWhen(iso) {
-  const date = new Date(iso);
+export function shortWhen(iso: string | null | undefined): string {
+  const date = new Date(iso || "");
   if (Number.isNaN(date.getTime())) return "";
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-export function everyParts(seconds) {
+export function everyParts(seconds: number): { count: number; unit: string } {
   if (seconds === 0) return { count: 1, unit: "once" };
   if (seconds % 3600 === 0 && seconds >= 3600) return { count: seconds / 3600, unit: "hours" };
   if (seconds % 60 === 0 && seconds >= 60) return { count: seconds / 60, unit: "minutes" };
@@ -32,25 +33,25 @@ export function everyParts(seconds) {
   return { count: seconds, unit: "seconds" };
 }
 
-export function everyLabel(seconds) {
+export function everyLabel(seconds: number): string {
   const { count, unit } = everyParts(seconds);
   if (unit === "once") return "Once";
   const name = count === 1 && unit.length > 1 ? unit.slice(0, -1) : unit;
   return `${count} ${name}`;
 }
 
-export function intervalSeconds(count, unit) {
+export function intervalSeconds(count: string | number, unit: string): number {
   if (unit === "once") return 0;
   const n = Number(count);
   const mult = unit === "hours" ? 3600 : unit === "minutes" ? 60 : 1;
   return n * mult;
 }
 
-export function providerLabel(kind) {
+export function providerLabel(kind: string): string {
   return kindLabel(kind);
 }
 
-export function itemKindLabel(kind) {
+export function itemKindLabel(kind: string | undefined | null): string {
   if (kind === "snapshot") return "Webpage";
   if (kind === "article") return "Article";
   if (kind === "episode") return "Episode";
@@ -62,12 +63,12 @@ export function itemKindLabel(kind) {
   return kind || "";
 }
 
-export function fileLabel(file) {
+export function fileLabel(file: ItemFile): string {
   const base = file.name || "";
   if (/^audio\./i.test(base)) return "Audio";
   if (/^video\./i.test(base)) return "Video";
   if (/^subtitles\./i.test(base)) return "Subtitles";
-  const names = {
+  const names: Record<string, string> = {
     "text.txt": "Text",
     "article.html": "Article",
     "page.html": "Page",
@@ -89,13 +90,13 @@ export function fileLabel(file) {
   return file.name;
 }
 
-export function itemMeter(status) {
+export function itemMeter(status: string): Meter {
   if (status === "queued") return { status, percent: 0, busy: false };
   if (status === "running") return { status, percent: 0, busy: true };
   return { status, percent: 100, busy: false };
 }
 
-export function runMeter(status, items) {
+export function runMeter(status: string, items: Item[] | undefined): Meter {
   if (status === "queued") return { status, percent: 0, busy: false };
   if (status === "running") {
     const list = items || [];
@@ -106,14 +107,14 @@ export function runMeter(status, items) {
   return { status, percent: 100, busy: false };
 }
 
-export function captureParts(kind) {
+export function captureParts(kind: string) {
   return kindCaptureParts(kind);
 }
 
-export function parseCapture(raw) {
+export function parseCapture(raw: string | undefined | null): CaptureStored {
   if (!raw) return { all: true };
   try {
-    const stored = JSON.parse(raw);
+    const stored = JSON.parse(raw) as CaptureStored | null;
     if (!stored) return { all: true };
     if (stored.all) {
       return {
@@ -129,8 +130,8 @@ export function parseCapture(raw) {
   }
 }
 
-export function encodeCapture(all, keys, options) {
-  const chosen = {};
+export function encodeCapture(all: boolean, keys: string[] | undefined, options?: CaptureOptions | null): string {
+  const chosen: Record<string, boolean | string> = {};
   if (all) chosen.all = true;
   else (keys || []).forEach((key) => { chosen[key] = true; });
   const quality = options && options.videoQuality;
@@ -143,7 +144,7 @@ export function encodeCapture(all, keys, options) {
   return JSON.stringify(chosen);
 }
 
-export function matchesQuery(query, text) {
+export function matchesQuery(query: string | undefined | null, text: string): boolean {
   const q = (query || "").trim().toLowerCase();
   if (!q) return true;
   return text.toLowerCase().includes(q);

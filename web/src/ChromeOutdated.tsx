@@ -1,4 +1,9 @@
-export function ChromeOutdated({ open, version, latest, onClose }) {
+export function ChromeOutdated({ open, version, latest, onClose }: {
+  open: boolean;
+  version: string;
+  latest: string;
+  onClose: () => void;
+}) {
   if (!open) return null;
   const installed = version || "this copy";
   const current = latest || "the current stable release";
