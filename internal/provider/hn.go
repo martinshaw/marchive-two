@@ -31,6 +31,18 @@ type HackerNews struct{}
 
 func (HackerNews) Kind() string { return KindHN }
 
+func (HackerNews) Label() string { return "Hacker News entry" }
+
+func (HackerNews) Parts() []string {
+	return []string{"text", "comments", "screenshot", "metadata", "words"}
+}
+
+func (HackerNews) UsesSelector() bool { return false }
+
+func (HackerNews) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkHackerNews(ctx, rawURL)
+}
+
 func (HackerNews) Run(ctx context.Context, req Request) (Summary, error) {
 	capture := Resolve(req.Source.Provider, req.Source.Capture)
 	if capture.Screenshot {

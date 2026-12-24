@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { KINDS } from "./kinds.js";
 import { Icon } from "./sprite.jsx";
 
 const SIDE_KEY = "marchive-sidebar";
@@ -19,17 +20,7 @@ const SECTIONS = [
   {
     id: "sources",
     label: "Sources",
-    items: [
-      { view: "sources", filter: "webpage", icon: "#i-globe", tone: "tone-web", text: "Webpages", count: "webpage" },
-      { view: "sources", filter: "article_index", icon: "#i-news", tone: "tone-news", text: "Articles", count: "article_index" },
-      { view: "sources", filter: "podcast", icon: "#i-podcast", tone: "tone-podcast", text: "Podcasts", count: "podcast" },
-      { view: "sources", filter: "text_extract", icon: "#i-text", tone: "tone-text", text: "Text", count: "text_extract" },
-      { view: "sources", filter: "x_trending", icon: "#i-trend", tone: "tone-x", text: "X trending", count: "x_trending" },
-      { view: "sources", filter: "hn_entry", icon: "#i-hn", tone: "tone-hn", text: "Hacker News", count: "hn_entry" },
-      { view: "sources", filter: "google_search", icon: "#i-google", tone: "tone-google", text: "Google", count: "google_search" },
-      { view: "sources", filter: "ddg_search", icon: "#i-ddg", tone: "tone-ddg", text: "DuckDuckGo", count: "ddg_search" },
-      { view: "sources", filter: "youtube_video", icon: "#i-youtube", tone: "tone-youtube", text: "YouTube", count: "youtube_video" },
-    ],
+    items: KINDS.map((kind) => ({ view: "sources", filter: kind.id, icon: kind.icon, tone: kind.tone, text: kind.nav, count: kind.id })),
   },
   {
     id: "captures",
@@ -145,15 +136,9 @@ export function MenuBar({ menu, setMenu, doAction, showView, library, runnerOn, 
           <button type="button" role="menuitem" onClick={() => showView("words", "words")}>Words</button>
           <button type="button" role="menuitem" onClick={() => showView("reader", "reader")}>Reader</button>
           <div className="menu-sep" />
-          <button type="button" role="menuitem" onClick={() => showView("sources", "webpage")}>Webpages</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "article_index")}>Articles</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "podcast")}>Podcasts</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "text_extract")}>Text</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "x_trending")}>X trending</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "hn_entry")}>Hacker News</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "google_search")}>Google</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "ddg_search")}>DuckDuckGo</button>
-          <button type="button" role="menuitem" onClick={() => showView("sources", "youtube_video")}>YouTube</button>
+          {KINDS.map((kind) => (
+            <button type="button" role="menuitem" key={kind.id} onClick={() => showView("sources", kind.id)}>{kind.nav}</button>
+          ))}
         </Menu>
       </nav>
       <p className="menu-extra">{runnerOn ? "Runner on" : "Runner off"}</p>

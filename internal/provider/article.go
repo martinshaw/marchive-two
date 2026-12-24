@@ -17,6 +17,18 @@ type ArticleIndex struct{}
 
 func (ArticleIndex) Kind() string { return KindArticles }
 
+func (ArticleIndex) Label() string { return "Article index" }
+
+func (ArticleIndex) Parts() []string {
+	return []string{"html", "text", "screenshot", "mhtml", "metadata", "words"}
+}
+
+func (ArticleIndex) UsesSelector() bool { return true }
+
+func (ArticleIndex) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkHTMLPage(ctx, rawURL)
+}
+
 func (ArticleIndex) Run(ctx context.Context, req Request) (Summary, error) {
 	if err := requireFetch(req.Fetch); err != nil {
 		return Summary{}, err

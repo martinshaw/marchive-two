@@ -225,7 +225,7 @@ func (s *Service) CreateSource(in SourceInput) (int64, int64, error) {
 	if err := provider.ValidateSelector(in.LinkSelector); err != nil {
 		return 0, 0, &Error{Status: 400, Msg: "link selector is not valid CSS"}
 	}
-	if in.Provider != provider.KindArticles {
+	if !provider.UsesSelector(in.Provider) {
 		in.LinkSelector = ""
 	}
 	capture, err := provider.NormalizeStored(in.Provider, in.Capture)
@@ -349,7 +349,7 @@ func (s *Service) UpdateSchedule(id int64, in ScheduleInput) error {
 			return err
 		}
 	}
-	if in.LinkSelector != nil && current.Source.Provider == provider.KindArticles {
+	if in.LinkSelector != nil && provider.UsesSelector(current.Source.Provider) {
 		selector := strings.TrimSpace(*in.LinkSelector)
 		if err := provider.ValidateSelector(selector); err != nil {
 			return &Error{Status: 400, Msg: "link selector is not valid CSS"}
@@ -512,7 +512,9 @@ func (s *Service) ChromeInstall() browser.InstallSnapshot {
 	if s.Browser == nil {
 		return browser.InstallSnapshot{Phase: "idle", Message: "Marchive is not running."}
 	}
-	return s.Browser.InstallSnapshot()
+	snap := s.Browser.InstallSnapshot()
+	browser.FillFreshness(&snap)
+	return snap
 }
 
 func (s *Service) StartChromeInstall() error {

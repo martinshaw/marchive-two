@@ -1,8 +1,8 @@
 # Marchive
 
-Marchive keeps a local copy of a webpage, the new articles on a news page, a podcast feed, the text of a page, posts from X, new Hacker News stories, search results from Google and DuckDuckGo, or a YouTube video. One Go binary runs the scheduler, the capture jobs, and the UI.
+Marchive keeps a local copy of a webpage, the new articles on a news page, a podcast feed, the text of a page, posts from X, new Hacker News stories, search results from Google and DuckDuckGo, a YouTube video, or grouped disk prices from Diskprices. One Go binary runs the scheduler, the capture jobs, and the UI.
 
-Version 0.2.7.
+Version 0.3.0.
 
 ## Contents
 
@@ -25,7 +25,7 @@ Version 0.2.7.
 - Go 1.24 or newer, and Node.js 22, only to build from source
 - Google Chrome, for webpage, article, text, X, Hacker News screenshot, and search captures
 
-Podcast feeds and episode files are downloaded with Go’s HTTP client. They do not open Chrome.
+Podcast feeds, episode files, and Diskprices pages are downloaded with Go’s HTTP client. They do not open Chrome.
 
 Chrome is not copied into the binary. Marchive looks for Google Chrome, then Chromium, on the usual application paths and on `PATH`.
 
@@ -82,8 +82,9 @@ Each source has a kind and a schedule.
 - **Google search.** New organic results from a Google search address. Each result keeps its title, address, snippet, details, and word index, plus a screenshot of the results page and of the linked page.
 - **DuckDuckGo.** New organic results from a DuckDuckGo search address, saved the same way as Google results.
 - **YouTube video.** One watch, shorts, or youtu.be address. Each video can keep its description, a subtitle file, a low, medium, or high picture, an audio file (best, M4A, or Opus), and comments. Comments can be all of them or a chosen number. yt-dlp downloads those files. Chrome saves a picture of the watch page and, when you have signed in on the Marchive profile, passes those cookies to yt-dlp.
+- **Disk prices.** Grouped averages from Diskprices (UK). Each check records the current count, average, mean, median, and range of price per terabyte for used and new rotational, solid state, removable, optical, and tape listings. A new folder is written only when those figures change.
 
-For each kind, choose **All data** or the individual parts to keep. Webpage, article, X, Hacker News screenshot, search, and YouTube watch-page captures use Chrome. Podcast audio does not. Hacker News story text and comments come from the Hacker News API and do not need Chrome unless a screenshot is selected. YouTube files come from yt-dlp.
+For each kind, choose **All data** or the individual parts to keep. Webpage, article, X, Hacker News screenshot, search, and YouTube watch-page captures use Chrome. Podcast audio does not. Hacker News story text and comments come from the Hacker News API and do not need Chrome unless a screenshot is selected. YouTube files come from yt-dlp. Disk prices come from a plain request to Diskprices and do not need Chrome.
 
 ## yt-dlp
 
@@ -128,7 +129,7 @@ The service runs `marchive serve` with the current data directory. Turning both 
 
 Webpage, article, text, X, Hacker News screenshot, and search captures render the page in Chrome. On macOS, Marchive starts Chrome through Launch Services and attaches to it, so a command-line parent does not trip Chrome’s startup registration. If Chrome quits while it is starting, that capture fails once instead of launching Chrome again.
 
-If Chrome is missing, the UI can download the current stable release and show the install progress.
+If Chrome is missing, the UI can download the current stable release and show the install progress. The first time Marchive opens with an older Chrome, it warns that Chrome is behind the current stable release.
 
 **Sign in** and **Open Chrome** use the Marchive profile stored in the app data folder. Chrome shows that profile under the name Marchive. Sign in to sites you already subscribe to, or install an extension such as an ad blocker, then quit Chrome. Later captures reuse that profile, including its extensions. Marchive stores the page Chrome can already open. It does not try to defeat a paywall.
 

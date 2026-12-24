@@ -27,6 +27,10 @@ func TestResolveEmptyKeepsEverything(t *testing.T) {
 	if !ddg.Text || !ddg.Screenshot || !ddg.Metadata || !ddg.Words || ddg.HTML {
 		t.Fatalf("duckduckgo default = %+v", ddg)
 	}
+	disk := Resolve(KindDiskPrices, "")
+	if !disk.Text || !disk.Metadata || !disk.Words || disk.HTML || disk.Screenshot {
+		t.Fatalf("disk prices default = %+v", disk)
+	}
 }
 
 func TestEncodeSelection(t *testing.T) {

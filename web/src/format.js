@@ -1,3 +1,5 @@
+import { captureParts as kindCaptureParts, kindLabel } from "./kinds.js";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function stamp(value) {
@@ -45,16 +47,7 @@ export function intervalSeconds(count, unit) {
 }
 
 export function providerLabel(kind) {
-  if (kind === "webpage") return "Webpage";
-  if (kind === "article_index") return "Article index";
-  if (kind === "podcast") return "Podcast";
-  if (kind === "text_extract") return "Text extract";
-  if (kind === "x_trending") return "X trending";
-  if (kind === "hn_entry") return "Hacker News entry";
-  if (kind === "google_search") return "Google search";
-  if (kind === "ddg_search") return "DuckDuckGo";
-  if (kind === "youtube_video") return "YouTube video";
-  return kind || "";
+  return kindLabel(kind);
 }
 
 export function itemKindLabel(kind) {
@@ -65,6 +58,7 @@ export function itemKindLabel(kind) {
   if (kind === "tweet") return "Tweet";
   if (kind === "entry") return "Hacker News";
   if (kind === "result") return "Result";
+  if (kind === "prices") return "Disk prices";
   return kind || "";
 }
 
@@ -112,39 +106,8 @@ export function runMeter(status, items) {
   return { status, percent: 100, busy: false };
 }
 
-const CAPTURE_PARTS = [
-  { key: "html", kinds: ["webpage"], label: "Page HTML" },
-  { key: "html", kinds: ["article_index"], label: "Article HTML" },
-  { key: "text", kinds: ["webpage", "article_index", "text_extract"], label: "Readable text" },
-  { key: "text", kinds: ["x_trending"], label: "Tweet text" },
-  { key: "text", kinds: ["hn_entry"], label: "Story text" },
-  { key: "text", kinds: ["google_search", "ddg_search"], label: "Result text" },
-  { key: "comments", kinds: ["hn_entry"], label: "Comments" },
-  { key: "screenshot", kinds: ["webpage", "article_index"], label: "Screenshot" },
-  { key: "screenshot", kinds: ["hn_entry"], label: "Linked site screenshot" },
-  { key: "screenshot", kinds: ["google_search", "ddg_search"], label: "Results page and linked page" },
-  { key: "mhtml", kinds: ["webpage", "article_index"], label: "Page archive" },
-  { key: "audio", kinds: ["podcast"], label: "Episode audio" },
-  { key: "media", kinds: ["x_trending"], label: "Images, audio, and video" },
-  { key: "words", kinds: ["webpage", "article_index"], label: "Word index" },
-  { key: "words", kinds: ["x_trending"], label: "Word list" },
-  { key: "words", kinds: ["hn_entry"], label: "Word index" },
-  { key: "words", kinds: ["google_search", "ddg_search"], label: "Word index" },
-  { key: "metadata", kinds: ["webpage", "article_index", "text_extract"], label: "Metadata" },
-  { key: "metadata", kinds: ["x_trending"], label: "Author, hashtags, and address" },
-  { key: "metadata", kinds: ["hn_entry"], label: "Title, author, score, and address" },
-  { key: "metadata", kinds: ["google_search", "ddg_search"], label: "Title, snippet, and address" },
-  { key: "metadata", kinds: ["podcast"], label: "Episode details" },
-  { key: "metadata", kinds: ["youtube_video"], label: "Details and description" },
-  { key: "subtitles", kinds: ["youtube_video"], label: "Subtitles" },
-  { key: "video", kinds: ["youtube_video"], label: "Video" },
-  { key: "audio", kinds: ["youtube_video"], label: "Audio" },
-  { key: "comments", kinds: ["youtube_video"], label: "Comments" },
-  { key: "screenshot", kinds: ["youtube_video"], label: "Watch page" },
-];
-
 export function captureParts(kind) {
-  return CAPTURE_PARTS.filter((part) => part.kinds.includes(kind));
+  return kindCaptureParts(kind);
 }
 
 export function parseCapture(raw) {

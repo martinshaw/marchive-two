@@ -14,6 +14,18 @@ type Webpage struct{}
 
 func (Webpage) Kind() string { return KindWebpage }
 
+func (Webpage) Label() string { return "Webpage" }
+
+func (Webpage) Parts() []string {
+	return []string{"html", "text", "screenshot", "mhtml", "metadata", "words"}
+}
+
+func (Webpage) UsesSelector() bool { return false }
+
+func (Webpage) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkHTMLPage(ctx, rawURL)
+}
+
 func (Webpage) Run(ctx context.Context, req Request) (Summary, error) {
 	capture := Resolve(req.Source.Provider, req.Source.Capture)
 	doc, hash, err := fetchHashed(ctx, req, browser.Options{Screenshot: capture.Screenshot, MHTML: capture.MHTML, Scroll: true})
@@ -49,6 +61,16 @@ func (Webpage) Run(ctx context.Context, req Request) (Summary, error) {
 type Text struct{}
 
 func (Text) Kind() string { return KindText }
+
+func (Text) Label() string { return "Text extract" }
+
+func (Text) Parts() []string { return []string{"text", "metadata"} }
+
+func (Text) UsesSelector() bool { return false }
+
+func (Text) Check(ctx context.Context, rawURL string) (string, error) {
+	return checkHTMLPage(ctx, rawURL)
+}
 
 func (Text) Run(ctx context.Context, req Request) (Summary, error) {
 	capture := Resolve(req.Source.Provider, req.Source.Capture)

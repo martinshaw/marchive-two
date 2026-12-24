@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { captureParts, encodeCapture, parseCapture } from "./format.js";
+import { kindById } from "./kinds.js";
 
 function captureOptions(stored) {
   return {
@@ -14,7 +15,7 @@ export function CaptureFields({ kind, capture, onChange, legend = "Capture" }) {
   const parts = captureParts(kind);
   const all = !!stored.all || parts.every((part) => stored[part.key]);
   const options = captureOptions(stored);
-  const youtube = kind === "youtube_video";
+  const youtube = kindById(kind)?.options === "youtube";
   const partOn = (key) => all || !!stored[key];
   function emit(nextAll, keys, nextOptions) {
     onChange(encodeCapture(nextAll, keys, nextOptions || options));
@@ -99,7 +100,7 @@ export function EditSheet({ open, row, onClose, onSave, onRemove }) {
       <header className="sheet-head"><h2>Edit Schedule</h2></header>
       <div className="sheet-body">
         <p className="sheet-source">{form.title}</p>
-        <label hidden={form.kind !== "article_index"}>Article link selector
+        <label hidden={!kindById(form.kind)?.selector}>Article link selector
           <input value={form.selector || ""} placeholder="main a" onChange={(event) => set("selector", event.target.value)} />
           <span className="hint">CSS selector for links on an index page. Leave empty to guess.</span>
         </label>

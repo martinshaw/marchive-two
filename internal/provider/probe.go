@@ -21,41 +21,17 @@ const (
 
 // CheckAddress confirms rawURL can be captured as kind. Title is a page or feed title when one is present.
 func CheckAddress(ctx context.Context, kind, rawURL string) (string, error) {
-	if !ValidKind(kind) {
+	p, ok := lookup(kind)
+	if !ok {
 		return "", errBadKind
 	}
-	if kind == KindTrending {
-		if !trendingHost(rawURL) {
-			return "", errNotX
-		}
-		return "X trending", nil
-	}
-	if kind == KindHN {
-		return checkHackerNews(ctx, rawURL)
-	}
-	if kind == KindGoogle {
-		return checkGoogle(rawURL)
-	}
-	if kind == KindDDG {
-		return checkDuckDuckGo(rawURL)
-	}
-	if kind == KindYouTube {
-		return checkYouTube(ctx, rawURL)
-	}
-	limit := int64(pagePeekLimit)
-	if kind == KindPodcast {
-		limit = feedPeekLimit
-	}
-	contentType, body, err := peekAddress(ctx, rawURL, limit)
+	return p.Check(ctx, rawURL)
+}
+
+func checkHTMLPage(ctx context.Context, rawURL string) (string, error) {
+	contentType, body, err := peekAddress(ctx, rawURL, pagePeekLimit)
 	if err != nil {
 		return "", err
-	}
-	if kind == KindPodcast {
-		feed, ferr := gofeed.NewParser().ParseString(string(body))
-		if ferr != nil || !isFeed(feed) {
-			return "", errNotFeed
-		}
-		return strings.TrimSpace(feed.Title), nil
 	}
 	if feed, ferr := gofeed.NewParser().ParseString(string(body)); ferr == nil && isFeed(feed) {
 		return "", errIsFeed
@@ -64,6 +40,18 @@ func CheckAddress(ctx context.Context, kind, rawURL string) (string, error) {
 		return "", errNotPage
 	}
 	return htmlTitle(body), nil
+}
+
+func checkFeed(ctx context.Context, rawURL string) (string, error) {
+	_, body, err := peekAddress(ctx, rawURL, feedPeekLimit)
+	if err != nil {
+		return "", err
+	}
+	feed, ferr := gofeed.NewParser().ParseString(string(body))
+	if ferr != nil || !isFeed(feed) {
+		return "", errNotFeed
+	}
+	return strings.TrimSpace(feed.Title), nil
 }
 
 func isFeed(feed *gofeed.Feed) bool {
@@ -132,14 +120,15 @@ func peekAddress(ctx context.Context, rawURL string, limit int64) (string, []byt
 }
 
 var (
-	errBadKind      = errorString(KindHint())
-	errNotX         = errorString("Use an https://x.com or https://twitter.com address.")
-	errNotHN        = errorString("Use a Hacker News list, such as https://news.ycombinator.com/newest, or a story address.")
-	errNotGoogle    = errorString("Use a Google search address, such as https://www.google.com/search?q=news.")
-	errNotDDG       = errorString("Use a DuckDuckGo search address, such as https://duckduckgo.com/?q=news.")
-	errNotYouTube   = errorString("Use a YouTube video address, such as https://www.youtube.com/watch?v=…")
-	errNotFeed      = errorString("This address did not return an RSS or Atom feed.")
-	errIsFeed       = errorString("This address is a podcast feed. Choose Podcast to capture it.")
-	errNotPage      = errorString("This address did not return a web page.")
-	errCouldNotOpen = errorString("Could not open that address.")
+	errBadKind       = errorString(KindHint())
+	errNotX          = errorString("Use an https://x.com or https://twitter.com address.")
+	errNotHN         = errorString("Use a Hacker News list, such as https://news.ycombinator.com/newest, or a story address.")
+	errNotGoogle     = errorString("Use a Google search address, such as https://www.google.com/search?q=news.")
+	errNotDDG        = errorString("Use a DuckDuckGo search address, such as https://duckduckgo.com/?q=news.")
+	errNotYouTube    = errorString("Use a YouTube video address, such as https://www.youtube.com/watch?v=…")
+	errNotDiskPrices = errorString("Use a Diskprices address, such as https://diskprices.uk/.")
+	errNotFeed       = errorString("This address did not return an RSS or Atom feed.")
+	errIsFeed        = errorString("This address is a podcast feed. Choose Podcast to capture it.")
+	errNotPage       = errorString("This address did not return a web page.")
+	errCouldNotOpen  = errorString("Could not open that address.")
 )

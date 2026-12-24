@@ -29,6 +29,9 @@ type InstallSnapshot struct {
 	Total     int64  `json:"total"`
 	Message   string `json:"message"`
 	Error     string `json:"error,omitempty"`
+	Version   string `json:"version,omitempty"`
+	Latest    string `json:"latest,omitempty"`
+	Outdated  bool   `json:"outdated,omitempty"`
 }
 
 // Installer downloads and copies the current stable Google Chrome.

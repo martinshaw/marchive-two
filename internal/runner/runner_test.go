@@ -18,6 +18,14 @@ type scripted struct {
 
 func (s scripted) Kind() string { return s.kind }
 
+func (s scripted) Label() string { return s.kind }
+
+func (s scripted) Parts() []string { return nil }
+
+func (s scripted) UsesSelector() bool { return false }
+
+func (s scripted) Check(context.Context, string) (string, error) { return s.kind, nil }
+
 func (s scripted) Run(ctx context.Context, req provider.Request) (provider.Summary, error) {
 	return s.run(ctx, req)
 }
