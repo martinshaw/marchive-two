@@ -50,7 +50,7 @@ func (DiskPrices) Kind() string { return KindDiskPrices }
 
 func (DiskPrices) Label() string { return "Disk prices" }
 
-func (DiskPrices) Parts() []string { return []string{"text", "metadata", "words"} }
+func (DiskPrices) Parts() []string { return []string{"text", "metadata"} }
 
 func (DiskPrices) UsesSelector() bool { return false }
 
@@ -451,16 +451,6 @@ func saveDiskPrices(req Request, report diskReport, hash string, capture Capture
 			return store.Item{}, err
 		}
 		if err := os.WriteFile(filepath.Join(dir, "metadata.json"), append(raw, '\n'), 0o644); err != nil {
-			return store.Item{}, err
-		}
-	}
-	if capture.Words {
-		index := BuildWordIndex(title, text)
-		raw, err := json.MarshalIndent(index, "", "  ")
-		if err != nil {
-			return store.Item{}, err
-		}
-		if err := os.WriteFile(filepath.Join(dir, "words.json"), append(raw, '\n'), 0o644); err != nil {
 			return store.Item{}, err
 		}
 	}
