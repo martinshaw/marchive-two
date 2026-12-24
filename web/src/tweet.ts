@@ -1,7 +1,9 @@
+import type { ItemFile } from "./types.js";
+
 const TIME_TAIL = /[·•]\s*(?:\d+\s*[smhdw]|[A-Za-z]{3,9}\s+\d{1,2})\s*$/;
 const TOKEN = /(https?:\/\/[^\s<]+)|(@[A-Za-z0-9_]{1,15})|(#[\p{L}\p{N}_]+)/gu;
 
-export function handleFromURL(raw) {
+export function handleFromURL(raw: string): string {
   try {
     const url = new URL(raw);
     const host = url.hostname.replace(/^www\./, "");
@@ -14,7 +16,13 @@ export function handleFromURL(raw) {
   return "";
 }
 
-export function tweetIdentity({ title = "", text = "", url = "", authors = [], handle = "" } = {}) {
+export function tweetIdentity({ title = "", text = "", url = "", authors = [], handle = "" }: {
+  title?: string;
+  text?: string;
+  url?: string;
+  authors?: string[];
+  handle?: string;
+} = {}): { name: string; handle: string } {
   let raw = String(authors?.[0] || "").trim();
   const fromURL = handleFromURL(url);
   if (!raw) {
@@ -36,7 +44,7 @@ export function tweetIdentity({ title = "", text = "", url = "", authors = [], h
   return { name, handle: at };
 }
 
-function authorFromTitle(title, text) {
+function authorFromTitle(title: string, text: string): string {
   const idx = String(title).indexOf(": ");
   if (idx <= 0) return "";
   const name = title.slice(0, idx).trim();
@@ -47,9 +55,14 @@ function authorFromTitle(title, text) {
   return "";
 }
 
-export function tweetParts(text) {
+export interface TweetPart {
+  type: "text" | "link" | "mention" | "tag";
+  value: string;
+}
+
+export function tweetParts(text: string): TweetPart[] {
   const source = String(text || "");
-  const parts = [];
+  const parts: TweetPart[] = [];
   let last = 0;
   for (const match of source.matchAll(TOKEN)) {
     const index = match.index ?? 0;
@@ -70,12 +83,12 @@ export function tweetParts(text) {
   return parts;
 }
 
-export function tweetMedia(files) {
+export function tweetMedia(files: ItemFile[] | undefined): ItemFile[] {
   return (files || []).filter((file) => /^(image|video|audio)-\d+\./i.test(file.name));
 }
 
-export function tweetStamp(iso) {
-  const date = new Date(iso);
+export function tweetStamp(iso: string | undefined): string {
+  const date = new Date(iso || "");
   if (Number.isNaN(date.getTime())) return "";
   const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   const day = date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -84,7 +97,7 @@ export function tweetStamp(iso) {
 
 const AVATAR_COLORS = ["#1d9bf0", "#7856ff", "#f91880", "#00ba7c", "#ff7a00"];
 
-export function tweetAvatar(seed) {
+export function tweetAvatar(seed: string): { color: string; letter: string } {
   let n = 0;
   for (const ch of String(seed || "x")) n = (n + ch.charCodeAt(0)) % AVATAR_COLORS.length;
   const source = String(seed || "X").replace(/^@/, "");

@@ -1,15 +1,22 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { send } from "./api.js";
 import { Grid } from "./Grid.jsx";
 import { Message } from "./Message.jsx";
 import { Split } from "./Split.jsx";
 import { Cloud } from "./Words.jsx";
+import type { CaptureRun, CloudState, GridRow, ID, Item, Marks, MessageState, OrderRef, Picked } from "./types.js";
 
-export function heldMessage(message, hold) {
+export function heldMessage(message: MessageState, hold: string): MessageState {
   if (!hold) return message;
   return { data: null, fileName: "", setFileName: () => {}, note: hold };
 }
 
-export function WordToggles({ hideCommon, hideURL, toggleCommon, toggleURL }) {
+export function WordToggles({ hideCommon, hideURL, toggleCommon, toggleURL }: {
+  hideCommon: boolean;
+  hideURL: boolean;
+  toggleCommon: (checked: boolean) => void;
+  toggleURL: (checked: boolean) => void;
+}) {
   return (
     <div className="cloud-toggles">
       <label className="common-toggle"><input type="checkbox" className="hide-common" checked={hideCommon} onChange={(event) => toggleCommon(event.target.checked)} /> Hide common words</label>
@@ -18,7 +25,15 @@ export function WordToggles({ hideCommon, hideURL, toggleCommon, toggleURL }) {
   );
 }
 
-function CaptureCloud({ cloud, run, hold, hideCommon, hideURL, toggleCommon, toggleURL }) {
+function CaptureCloud({ cloud, run, hold, hideCommon, hideURL, toggleCommon, toggleURL }: {
+  cloud: CloudState;
+  run: CaptureRun | null;
+  hold: string;
+  hideCommon: boolean;
+  hideURL: boolean;
+  toggleCommon: (checked: boolean) => void;
+  toggleURL: (checked: boolean) => void;
+}) {
   return (
     <div className="cloud-card detail-cloud">
       <div className="cloud-head">
@@ -30,12 +45,21 @@ function CaptureCloud({ cloud, run, hold, hideCommon, hideURL, toggleCommon, tog
   );
 }
 
-function ItemCloud({ cloud, item, hold, toggles, hideCommon, hideURL, toggleCommon, toggleURL }) {
+function ItemCloud({ cloud, item, hold, toggles, hideCommon, hideURL, toggleCommon, toggleURL }: {
+  cloud: CloudState;
+  item: Item | null;
+  hold: string;
+  toggles?: boolean;
+  hideCommon?: boolean;
+  hideURL?: boolean;
+  toggleCommon?: (checked: boolean) => void;
+  toggleURL?: (checked: boolean) => void;
+}) {
   return (
     <div className="cloud-card detail-cloud">
       <div className="cloud-head">
         <div className="split-label">{item && cloud.data?.title ? `This item · ${cloud.data.title}` : "This item"}</div>
-        {toggles ? <WordToggles hideCommon={hideCommon} hideURL={hideURL} toggleCommon={toggleCommon} toggleURL={toggleURL} /> : null}
+        {toggles ? <WordToggles hideCommon={!!hideCommon} hideURL={!!hideURL} toggleCommon={toggleCommon!} toggleURL={toggleURL!} /> : null}
       </div>
       <Cloud data={item && !hold ? cloud.data : null} note={item && !hold ? cloud.note : ""} missing={hold || (item ? "This item has no word index." : "Select an item to see its words.")} />
     </div>
@@ -47,6 +71,34 @@ export function CapturePane({
   orderRef, take, marks, scope, picked, setItemIds, act,
   detailTab, setDetailTab, oneItem, message, itemHold, captureCloud, oneRun, captureHold,
   itemCloud, hideCommon, hideURL, toggleCommon, toggleURL,
+}: {
+  view: string;
+  compact: boolean;
+  query: string;
+  visibleRuns: GridRow[];
+  runRows: GridRow[];
+  itemRows: GridRow[];
+  itemsEmpty: string;
+  orderRef: MutableRefObject<OrderRef>;
+  take: (kind: string, ordered: ID[], id: ID, event: { metaKey?: boolean; shiftKey?: boolean } | null) => void;
+  marks: MutableRefObject<Marks>;
+  scope: MutableRefObject<string>;
+  picked: MutableRefObject<Picked>;
+  setItemIds: Dispatch<SetStateAction<ID[]>>;
+  act: (fn: () => Promise<unknown> | unknown) => Promise<void>;
+  detailTab: string;
+  setDetailTab: Dispatch<SetStateAction<string>>;
+  oneItem: Item | null;
+  message: MessageState;
+  itemHold: string;
+  captureCloud: CloudState;
+  oneRun: CaptureRun | null;
+  captureHold: string;
+  itemCloud: CloudState;
+  hideCommon: boolean;
+  hideURL: boolean;
+  toggleCommon: (checked: boolean) => void;
+  toggleURL: (checked: boolean) => void;
 }) {
   const captures = (
     <>
@@ -60,7 +112,7 @@ export function CapturePane({
           onOrder={(keys) => { orderRef.current.runs = keys; }}
           onActivate={(row, dbl, event, ordered) => {
             if (dbl) return;
-            take("runs", ordered, row.run.id, event);
+            take("runs", ordered, row.run!.id, event);
           }}
         />
       </div>
@@ -78,15 +130,15 @@ export function CapturePane({
           onOrder={(keys) => { orderRef.current.items = keys; }}
           onActivate={(row, dbl, event, ordered) => {
             if (dbl) {
-              const id = row.item.id;
+              const id = row.item!.id;
               marks.current.items = { anchor: id, lead: id };
               scope.current = "items";
               picked.current.items = [id];
               setItemIds([id]);
-              if (row.item.downloadLocation) act(() => send("POST", "/api/open", { path: row.item.downloadLocation }));
+              if (row.item!.downloadLocation) act(() => send("POST", "/api/open", { path: row.item!.downloadLocation }));
               return;
             }
-            take("items", ordered, row.item.id, event);
+            take("items", ordered, row.item!.id, event);
           }}
         />
       </div>

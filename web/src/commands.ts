@@ -1,25 +1,48 @@
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { send } from "./api.js";
 import { everyParts, intervalSeconds } from "./format.js";
 import { kindById } from "./kinds.js";
+import type { CaptureRun, ContextMenuState, EditForm, ID, Item, Library, ScheduleRow } from "./types.js";
+
+export interface CommandApi {
+  view: string;
+  library: Library | null;
+  reload: () => Promise<void>;
+  showView: (view: string, filter: string) => void;
+  setMenu: Dispatch<SetStateAction<string>>;
+  setContext: Dispatch<SetStateAction<ContextMenuState | null>>;
+  setSheet: Dispatch<SetStateAction<string>>;
+  setBanner: Dispatch<SetStateAction<string>>;
+  setChromeOpen: Dispatch<SetStateAction<boolean>>;
+  setChromeHold: Dispatch<SetStateAction<boolean>>;
+  setYtDlpOpen: Dispatch<SetStateAction<boolean>>;
+  setEditVersion: Dispatch<SetStateAction<number>>;
+  setConfirm: Dispatch<SetStateAction<string | null>>;
+  editRow: MutableRefObject<EditForm | null>;
+  confirmAction: MutableRefObject<((files: boolean) => void) | null>;
+  liveSchedules: () => ScheduleRow[];
+  liveRuns: () => CaptureRun[];
+  liveItems: () => Item[];
+}
 
 export function bindCommands({
   view, library, reload, showView,
-    setMenu, setContext, setSheet, setBanner, setChromeOpen, setChromeHold, setYtDlpOpen, setEditVersion, setConfirm,
+  setMenu, setContext, setSheet, setBanner, setChromeOpen, setChromeHold, setYtDlpOpen, setEditVersion, setConfirm,
   editRow, confirmAction,
   liveSchedules, liveRuns, liveItems,
-}) {
-  async function act(fn) {
+}: CommandApi) {
+  async function act(fn: () => Promise<unknown> | unknown) {
     try {
       await fn();
       setBanner("");
       await reload();
     } catch (err) {
-      setBanner(err.message || "Could not save that change.");
+      setBanner((err as { message?: string }).message || "Could not save that change.");
       throw err;
     }
   }
 
-  function openEdit(row) {
+  function openEdit(row: ScheduleRow) {
     const parts = everyParts(row.schedule.intervalSeconds);
     editRow.current = {
       id: row.schedule.id,
@@ -39,14 +62,14 @@ export function bindCommands({
     setMenu("");
   }
 
-  function ask(text, action) {
+  function ask(text: string, action: (files: boolean) => void) {
     confirmAction.current = action;
     setConfirm(text);
     setSheet("confirm");
     setMenu("");
   }
 
-  function removeSelection(kind) {
+  function removeSelection(kind: string) {
     const which = kind || (view === "sources" ? "sources" : view === "reader" ? "reader" : (liveItems().length ? "items" : "runs"));
     if (which === "sources") {
       const rows = liveSchedules();
@@ -75,7 +98,7 @@ export function bindCommands({
     }));
   }
 
-  function doAction(action) {
+  function doAction(action: string) {
     setMenu("");
     setContext(null);
     if (action === "add") { setSheet("add"); return; }
@@ -145,9 +168,9 @@ export function bindCommands({
     }
   }
 
-  function saveSchedule(form) {
+  function saveSchedule(form: EditForm) {
     setSheet("");
-    const body = {
+    const body: Record<string, unknown> = {
       intervalSeconds: intervalSeconds(form.every, form.unit),
       downloadLocation: form.folder,
       maxNew: Number(form.maxNew),
@@ -158,7 +181,7 @@ export function bindCommands({
     act(() => send("PATCH", `/api/schedules/${form.id}`, body));
   }
 
-  function removeSchedule(id) {
+  function removeSchedule(id: ID | undefined) {
     ask("Remove this schedule?", (files) => act(() => send("DELETE", `/api/schedules/${id}${files ? "?files=1" : ""}`)));
   }
 

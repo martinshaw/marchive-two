@@ -1,4 +1,6 @@
-const X_PAGES = [
+import type { Kind, KindPage } from "./types.js";
+
+const X_PAGES: KindPage[] = [
   { id: "trending", label: "Global Trending", url: "https://x.com/explore/tabs/trending" },
   { id: "explore", label: "Explore", url: "https://x.com/explore" },
   { id: "news", label: "News", url: "https://x.com/explore/tabs/news" },
@@ -17,7 +19,7 @@ const X_PAGES = [
   { id: "custom", label: "Custom address", url: "" },
 ];
 
-const HN_PAGES = [
+const HN_PAGES: KindPage[] = [
   { id: "newest", label: "Newest", url: "https://news.ycombinator.com/newest" },
   { id: "front", label: "Front page", url: "https://news.ycombinator.com/news" },
   { id: "best", label: "Best", url: "https://news.ycombinator.com/best" },
@@ -27,7 +29,7 @@ const HN_PAGES = [
   { id: "custom", label: "Custom address", url: "" },
 ];
 
-export const KINDS = [
+export const KINDS: Kind[] = [
   {
     id: "webpage",
     title: "Webpage",
@@ -217,27 +219,27 @@ export const KINDS = [
   },
 ];
 
-export function kindById(id) {
+export function kindById(id: string | undefined | null): Kind | null {
   return KINDS.find((kind) => kind.id === id) || null;
 }
 
-export function kindLabel(id) {
+export function kindLabel(id: string | undefined | null): string {
   return kindById(id)?.label || id || "";
 }
 
-export function captureParts(kind) {
+export function captureParts(kind: string | undefined | null) {
   return kindById(kind)?.parts || [];
 }
 
-export function kindPages(id) {
+export function kindPages(id: string | undefined | null): KindPage[] | null {
   return kindById(id)?.pages || null;
 }
 
-export function isSearchKind(id) {
+export function isSearchKind(id: string | undefined | null): boolean {
   return !!kindById(id)?.search;
 }
 
-export function searchAddress(id, query) {
+export function searchAddress(id: string, query: string): string {
   const value = query.trim();
   if (!value) return "";
   if (/^https?:\/\//i.test(value)) return value;
@@ -245,14 +247,14 @@ export function searchAddress(id, query) {
   return kind?.searchAddress ? kind.searchAddress(value) : "";
 }
 
-export function isPresetURL(url) {
+export function isPresetURL(url: string): boolean {
   const value = url.trim();
   if (!value) return false;
   return KINDS.some((kind) => kind.defaultURL === value || (kind.pages || []).some((page) => page.url === value));
 }
 
-export function kindCounts() {
-  const next = {};
+export function kindCounts(): Record<string, number> {
+  const next: Record<string, number> = {};
   KINDS.forEach((kind) => { next[kind.id] = 0; });
   return next;
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { shortWhen } from "./format.js";
+import type { CloudState, WordCloud } from "./types.js";
 
 const COLORS = ["#0a64ff", "#1f8a4c", "#e07a12", "#9b4dca", "#d92b2b", "#6e6e73"];
 
-export function useCloud(url, enabled, revision) {
-  const [pack, setPack] = useState(null);
+export function useCloud(url: string, enabled: boolean, revision: string): CloudState {
+  const [pack, setPack] = useState<{ url: string; data: WordCloud } | null>(null);
   const [note, setNote] = useState("");
   useEffect(() => {
     if (!enabled || !url) {
@@ -17,7 +18,7 @@ export function useCloud(url, enabled, revision) {
     fetch(url, { cache: "no-store", headers: { Accept: "application/json" } })
       .then((response) => {
         if (!response.ok) throw new Error("missing");
-        return response.json();
+        return response.json() as Promise<WordCloud>;
       })
       .then((next) => {
         if (cancel) return;
@@ -33,7 +34,14 @@ export function useCloud(url, enabled, revision) {
   return { data: current, note: current ? "" : note };
 }
 
-export function Cloud({ data, note, missing, query, focus, onPick }) {
+export function Cloud({ data, note, missing, query, focus, onPick }: {
+  data: WordCloud | null;
+  note: string;
+  missing: string;
+  query?: string;
+  focus?: string;
+  onPick?: (word: string) => void;
+}) {
   let words = ((data && data.words) || []).slice(0, 80);
   if (onPick && query) {
     const q = query.trim().toLowerCase();
@@ -65,7 +73,11 @@ export function Cloud({ data, note, missing, query, focus, onPick }) {
   );
 }
 
-export function WordChart({ data, focus, onPick }) {
+export function WordChart({ data, focus, onPick }: {
+  data: WordCloud | null;
+  focus: string;
+  onPick: (word: string) => void;
+}) {
   const captures = (data && data.captures) || [];
   const series = focus ? [focus] : ((data && data.words) || []).slice(0, 6).map((word) => word.word);
   if (!captures.length || !series.length) {
@@ -84,11 +96,11 @@ export function WordChart({ data, focus, onPick }) {
       if (count > max) max = count;
     });
   });
-  const xAt = (index) => {
+  const xAt = (index: number) => {
     if (captures.length === 1) return left + (width - left - right) / 2;
     return left + ((width - left - right) * index) / (captures.length - 1);
   };
-  const yAt = (count) => top + (height - top - bottom) * (1 - count / max);
+  const yAt = (count: number) => top + (height - top - bottom) * (1 - count / max);
   const step = captures.length > 6 ? Math.ceil(captures.length / 6) : 1;
   return (
     <>

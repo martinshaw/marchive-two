@@ -1,7 +1,8 @@
 import { itemKindLabel, matchesQuery, stamp } from "./format.js";
+import type { CaptureRun, ReaderGroup, ReaderItem } from "./types.js";
 
-export function readerCatalog(runs) {
-  const items = [];
+export function readerCatalog(runs: CaptureRun[] | undefined): ReaderItem[] {
+  const items: ReaderItem[] = [];
   (runs || []).forEach((run) => {
     (run.items || []).forEach((item) => {
       const at = Date.parse(item.createdAt || run.createdAt);
@@ -20,11 +21,11 @@ export function readerCatalog(runs) {
   return items;
 }
 
-export function readerChoices(items) {
-  const sources = [];
-  const kinds = [];
-  const seenSource = new Set();
-  const seenKind = new Set();
+export function readerChoices(items: ReaderItem[]): { sources: string[]; kinds: string[] } {
+  const sources: string[] = [];
+  const kinds: string[] = [];
+  const seenSource = new Set<string>();
+  const seenKind = new Set<string>();
   items.forEach((item) => {
     if (item.source && !seenSource.has(item.source)) {
       seenSource.add(item.source);
@@ -40,7 +41,17 @@ export function readerChoices(items) {
   return { sources, kinds };
 }
 
-export function readerView(items, opts) {
+export interface ReaderOpts {
+  query?: string;
+  source?: string;
+  kind?: string;
+  read?: string;
+  sort?: string;
+  group?: string;
+  pending?: Record<number, boolean>;
+}
+
+export function readerView(items: ReaderItem[], opts: ReaderOpts): { groups: ReaderGroup[]; ordered: ReaderItem[] } {
   const pending = opts.pending || {};
   const rows = items.map((item) => (Object.prototype.hasOwnProperty.call(pending, item.id) ? { ...item, read: !!pending[item.id] } : item));
   const filtered = rows.filter((item) => {
@@ -60,22 +71,22 @@ export function readerView(items, opts) {
   return { groups, ordered: groups.flatMap((group) => group.items) };
 }
 
-function groupRows(rows, group, sort) {
+function groupRows(rows: ReaderItem[], group: string | undefined, sort: string): ReaderGroup[] {
   if (group !== "source") return [{ key: "all", label: "", items: rows }];
-  const buckets = new Map();
-  const seen = [];
+  const buckets = new Map<string, ReaderItem[]>();
+  const seen: string[] = [];
   rows.forEach((item) => {
     const key = item.source || "Untitled";
     if (!buckets.has(key)) {
       buckets.set(key, []);
       seen.push(key);
     }
-    buckets.get(key).push(item);
+    buckets.get(key)!.push(item);
   });
   const keys = sort === "title" ? [...seen].sort((a, b) => a.localeCompare(b)) : seen;
-  return keys.map((key) => ({ key, label: key, items: buckets.get(key) }));
+  return keys.map((key) => ({ key, label: key, items: buckets.get(key)! }));
 }
 
-export function readerFiltered(opts) {
+export function readerFiltered(opts: ReaderOpts): boolean {
   return !!(opts.source || opts.kind || (opts.read && opts.read !== "all") || (opts.query || "").trim());
 }

@@ -5,37 +5,45 @@ import { isPresetURL, isSearchKind, kindById, kindPages, KINDS, searchAddress } 
 import { CaptureFields } from "./Sheets.jsx";
 import { Icon } from "./sprite.jsx";
 import { YtDlpStep } from "./YtDlpAlert.jsx";
+import type { AddForm, KindPage, SourceInput } from "./types.js";
 
-function pageById(pages, id) {
+function pageById(pages: KindPage[] | null | undefined, id: string) {
   return (pages || []).find((page) => page.id === id) || (pages || [])[0] || { id: "", label: "", url: "" };
 }
 
-function pageForURL(pages, url) {
+function pageForURL(pages: KindPage[] | null | undefined, url: string) {
   const found = (pages || []).find((page) => page.id !== "custom" && page.url === url.trim());
   return found ? found.id : "custom";
 }
 
-function previousTitle(form) {
+function previousTitle(form: AddForm) {
   const pages = kindPages(form.provider);
   if (pages) return pageById(pages, form.page).label;
   return kindById(form.provider)?.defaultName || "";
 }
 
-function blank(folder) {
+function blank(folder: string): AddForm {
   return { name: "", url: "", search: "", page: "trending", provider: "", selector: "", every: "1", unit: "hours", maxNew: "20", folder: folder || "", capture: '{"all":true}', enabled: true };
 }
 
-function checkFailure(err) {
-  const message = err && err.message ? err.message : "";
+function checkFailure(err: unknown) {
+  const message = err && (err as { message?: string }).message ? (err as { message?: string }).message : "";
   if (message === "Failed to fetch" || message === "Load failed" || message === "NetworkError when attempting to fetch resource.") {
     return "Marchive didn't answer. Reload this window and try again.";
   }
   return message || "This address cannot be captured.";
 }
 
-export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, onSubmit }) {
+export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, onSubmit }: {
+  open: boolean;
+  folder: string;
+  ytDlpReady: boolean;
+  onYtDlpInstalled?: () => void;
+  onClose: () => void;
+  onSubmit: (body: SourceInput) => unknown;
+}) {
   const [form, setForm] = useState(blank(folder));
-  const [step, setStep] = useState("kind");
+  const [step, setStep] = useState<string | number>("kind");
   const [query, setQuery] = useState("");
   const [toolReady, setToolReady] = useState(!!ytDlpReady);
   const [check, setCheck] = useState({ state: "idle", url: "", provider: "", message: "" });
@@ -79,7 +87,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
       send("POST", "/api/sources/check", { url, provider: form.provider }).then((data) => {
         if (cancelled) return;
         checkedKey.current = key;
-        const title = (data.title || "").trim();
+        const title = ((data.title as string) || "").trim();
         setCheck({
           state: "ok",
           url,
@@ -99,8 +107,8 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
   }, [open, step, url, form.provider, pageLabel, tick]);
 
   if (!open) return null;
-  function set(key, value) { setForm((current) => ({ ...current, [key]: value })); }
-  function setSearch(value) {
+  function set(key: keyof AddForm, value: string | boolean) { setForm((current) => ({ ...current, [key]: value })); }
+  function setSearch(value: string) {
     setForm((current) => {
       const trimmed = value.trim();
       const next = { ...current, search: value, url: searchAddress(current.provider, trimmed) };
@@ -110,7 +118,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
       return next;
     });
   }
-  function chooseKind(id) {
+  function chooseKind(id: string) {
     setForm((current) => {
       const next = { ...current, provider: id, capture: '{"all":true}' };
       const chosenKind = kindById(id);
@@ -142,7 +150,7 @@ export function AddSheet({ open, folder, ytDlpReady, onYtDlpInstalled, onClose, 
       return next;
     });
   }
-  function choosePage(id) {
+  function choosePage(id: string) {
     setForm((current) => {
       const pages = kindPages(current.provider) || [];
       const page = pageById(pages, id);
